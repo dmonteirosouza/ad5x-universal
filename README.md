@@ -1,40 +1,21 @@
 # AD5X Universal
 
-[Read in English](README.en.md)
+[English](README.en.md)
 
-Plugin de conexão para o **OrcaSlicer oficial**. Use um perfil da Flashforge Adventurer 5X para fatiar, escolha a impressora pelo nome na janela de envio e associe os filamentos aos quatro canais do IFS daquele destino.
+Escolha qual **Flashforge Adventurer 5X** vai imprimir no OrcaSlicer e em quais dos quatro slots estão seus filamentos. Use o mesmo perfil para máquinas com o firmware original da Flashforge ou com Brasa OS.
 
-O plugin funciona com o firmware original da Flashforge e com instalações Brasa OS ou Kiln OS que exponham o Moonraker e o IFS na rede local. A versão 0.1.1 foi validada com o OrcaSlicer 2.5.3 no macOS.
+## Instalar no Mac
 
-## Instalação
+1. [Baixe o ZIP do plugin](https://github.com/dmonteirosouza/ad5x-universal/archive/refs/heads/main.zip) e abra-o.
+2. Feche o OrcaSlicer. No Finder, abra **Ir → Ir para a pasta** e digite `~/Library/Application Support/OrcaSlicer/orca_plugins`. Se a pasta ainda não existir, crie `orca_plugins` dentro da pasta do OrcaSlicer.
+3. Dentro de `orca_plugins`, crie uma pasta chamada `ad5x_universal` e coloque `ad5x_universal.py` e `printers.example.json` nela.
+4. Renomeie `printers.example.json` para `printers.json` e preencha os dados das suas impressoras. [Veja o que preencher](docs/configuracao.md#cadastre-as-impressoras)
+5. Abra o OrcaSlicer, ative **Usar agentes de impressora em vez de hosts de impressão** nas preferências e confira se **AD5X Universal** aparece habilitado nos plugins. [Configure seu perfil uma vez](docs/configuracao.md#configure-o-perfil)
 
-1. No OrcaSlicer, ative os agentes de impressora e abra a pasta de dados do aplicativo. No macOS, ela fica em `~/Library/Application Support/OrcaSlicer`.
-2. Com o Orca fechado, coloque [ad5x_universal.py](ad5x_universal.py) em `orca_plugins/ad5x_universal/` dentro dessa pasta.
-3. Copie [printers.example.json](printers.example.json) como `printers.json` ao lado do script. Preencha o nome e o IPv4 de cada máquina. Para `flashforge`, preencha também o número de série e o código de acesso LAN. Para `moonraker`, o plugin usa o acesso local por HTTP.
-4. Abra o Orca e confira se o **AD5X Universal** está habilitado na lista de plugins. Permita a rede apenas para os destinos cadastrados. Para enviar placas, conceda leitura da pasta temporária de modelos indicada pelo Orca.
+## Enviar uma impressão
 
-Guarde `printers.json` no seu computador. Ele contém o cadastro e pode conter códigos de acesso.
+Com o perfil Universal selecionado, fatie a placa e clique em **Imprimir placa**. Escolha a impressora pelo nome, confira os slots A1 a A4 e envie.
 
-## Perfil no Orca
-
-Duplique o perfil de fábrica **Flashforge AD5X 0.4 nozzle**, selecione o agente **AD5X Universal** e aplique estes trechos nos campos correspondentes de G-code da máquina.
-
-| Campo | Conteúdo |
-| --- | --- |
-| Início | `AD5X_START BED=[bed_temperature_initial_layer_single] EXTRUDER=[nozzle_temperature_initial_layer] TOOL=[initial_tool]` |
-| Fim | `AD5X_END` |
-| Troca de filamento | `T[next_extruder]` |
-
-Fatie novamente depois de aplicar o perfil. Em **Imprimir placa**, escolha o destino, confira os slots A1–A4 e selecione o nivelamento conforme necessário. O agente converte os marcadores para o firmware escolhido durante o envio. Arquivos com esses marcadores precisam passar pelo plugin antes de serem usados na impressora.
-
-O Orca controla a aparência dos campos na janela de envio. Para câmera, movimento, aquecimento e operações manuais, use o painel da impressora ou o Fluidd.
-
-## Desenvolvimento
-
-Execute os testes de conversão e de protocolo com Python 3.12 ou superior.
-
-```sh
-python3 -m unittest -v test_agent
-```
+O plugin foi testado no **OrcaSlicer 2.5.3 para macOS**. Para movimento, câmera ou controle manual da impressora, use o painel dela ou o Fluidd.
 
 [Brasa OS](https://github.com/dmonteirosouza/brasa-os) · [API de agentes do OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer/wiki/printer_agent) · [Licença GPL-3.0](LICENSE)

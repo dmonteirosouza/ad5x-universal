@@ -1,40 +1,21 @@
 # AD5X Universal
 
-[Leia em português](README.md)
+[Português](README.md)
 
-A connection plugin for **official OrcaSlicer**. Slice with one Flashforge Adventurer 5X profile, pick a named printer from the send dialog, then map filaments to that printer's four IFS slots.
+Choose which **Flashforge Adventurer 5X** will print in OrcaSlicer, then pick the slots holding your filaments. Use one profile for printers running stock Flashforge firmware or Brasa OS.
 
-The plugin works with stock Flashforge firmware and with Brasa OS or Kiln OS installations that expose Moonraker and the IFS on the local network. Version 0.1.1 was validated with OrcaSlicer 2.5.3 on macOS.
+## Install on a Mac
 
-## Install
+1. [Download the plugin ZIP](https://github.com/dmonteirosouza/ad5x-universal/archive/refs/heads/main.zip) and open it.
+2. Close OrcaSlicer. In Finder, choose **Go → Go to Folder** and enter `~/Library/Application Support/OrcaSlicer/orca_plugins`. If the folder does not exist, create `orca_plugins` inside the OrcaSlicer folder.
+3. Inside `orca_plugins`, create a folder named `ad5x_universal`. Copy `ad5x_universal.py` and `printers.example.json` into it.
+4. Rename `printers.example.json` to `printers.json` and fill in your printer details. [See what to enter](docs/setup.en.md#add-your-printers)
+5. Open OrcaSlicer, enable **Use printer agents instead of print hosts** in Preferences, and check that **AD5X Universal** is enabled in the plugins list. [Set up your profile once](docs/setup.en.md#set-up-the-profile)
 
-1. Enable printer agents in OrcaSlicer and locate its application data folder. On macOS, it is `~/Library/Application Support/OrcaSlicer`.
-2. Close OrcaSlicer and place [ad5x_universal.py](ad5x_universal.py) in `orca_plugins/ad5x_universal/` inside that folder.
-3. Copy [printers.example.json](printers.example.json) to `printers.json` beside the script. Enter the name and IPv4 address for each printer. For `flashforge`, also enter the serial number and LAN access code. For `moonraker`, the plugin uses local HTTP access.
-4. Open OrcaSlicer and verify that **AD5X Universal** is enabled in the plugin list. Allow network access to the configured printers. To send plates, allow read access to the temporary models folder identified by OrcaSlicer.
+## Send a print
 
-Keep `printers.json` on your computer because it may contain LAN access codes.
+With the Universal profile selected, slice the plate and choose **Print plate**. Pick the printer by name, check slots A1 through A4, then send the job.
 
-## OrcaSlicer profile
-
-Duplicate the stock **Flashforge AD5X 0.4 nozzle** profile, select **AD5X Universal** as the printer agent, and set the following fields in the machine G-code.
-
-| Field | Value |
-| --- | --- |
-| Start | `AD5X_START BED=[bed_temperature_initial_layer_single] EXTRUDER=[nozzle_temperature_initial_layer] TOOL=[initial_tool]` |
-| End | `AD5X_END` |
-| Filament change | `T[next_extruder]` |
-
-Slice the project again. Open **Print plate**, choose the printer, check slots A1–A4, and set bed leveling as needed. During upload, the agent translates the markers for the selected firmware. Files with these markers must go through this plugin before use on a printer.
-
-OrcaSlicer controls the layout of the send dialog. For camera, motion, heater controls, and manual printer operations, use the printer touchscreen or Fluidd.
-
-## Development
-
-Run the conversion and protocol tests with Python 3.12 or later.
-
-```sh
-python3 -m unittest -v test_agent
-```
+The plugin was tested on **OrcaSlicer 2.5.3 for macOS**. Use the printer touchscreen or Fluidd for camera, motion, and manual printer controls.
 
 [Brasa OS](https://github.com/dmonteirosouza/brasa-os) · [OrcaSlicer printer agent API](https://github.com/OrcaSlicer/OrcaSlicer/wiki/printer_agent) · [GPL-3.0 license](LICENSE)

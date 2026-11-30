@@ -1,0 +1,30 @@
+# Configurar o AD5X Universal
+
+[English](setup.en.md)
+
+## Cadastre as impressoras
+
+Abra `printers.json` como texto puro e mantenha as aspas e vírgulas do exemplo. Para cada impressora, troque o nome e o endereço IP pelos que aparecem no painel da máquina.
+
+- **Firmware original da Flashforge.** Use `flashforge` no campo `firmware` e preencha o número de série e o código de acesso LAN.
+- **Brasa OS ou Kiln OS.** Use `moonraker` no campo `firmware`. O exemplo dessa impressora tem apenas nome, tipo e endereço.
+
+Guarde `printers.json` no computador, pois ele pode conter códigos de acesso.
+
+## Configure o perfil
+
+Faça isso uma vez para o perfil que você vai usar com o plugin.
+
+1. Duplique o perfil de fábrica **Flashforge AD5X 0.4 nozzle** no OrcaSlicer.
+2. Abra as configurações do perfil duplicado e selecione **AD5X Universal** como agente de impressora.
+3. Nos campos de **G-code da máquina**, cole as linhas abaixo nos campos correspondentes.
+
+| Campo | Cole este texto |
+| --- | --- |
+| Início da máquina | `AD5X_START BED=[bed_temperature_initial_layer_single] EXTRUDER=[nozzle_temperature_initial_layer] TOOL=[initial_tool]` |
+| Fim da máquina | `AD5X_END` |
+| Troca de filamento | `T[next_extruder]` |
+
+Salve o perfil e fatie a placa novamente. O plugin traduz esses comandos na hora de enviar. Arquivos que contêm essas linhas precisam passar pelo plugin antes de serem impressos.
+
+Se o Orca pedir permissão, confira se o pedido é para os endereços das suas impressoras ou para a pasta temporária de modelos do Orca.
