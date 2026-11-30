@@ -169,7 +169,7 @@ class AgentTests(unittest.TestCase):
  def test_shutdown_is_not_reported_as_a_normal_pause(self):
   from unittest.mock import patch
   status={'print_stats':{'state':'paused','filename':'test.gcode'},'extruder':{'temperature':100,'target':255},'heater_bed':{'temperature':60,'target':0},'virtual_sdcard':{'progress':0.25},'webhooks':{'state':'shutdown'}}
-  def response(printer,path,body=None):
+  def response(printer,path,body=None,*,timeout):
    if 'lane_data' in path:return {'result':{'value':{'lane1':{'lane':'0','loaded':True,'material':'PLA','color':'#FFFFFF'}}}}
    return {'result':{'status':status}}
   with patch.object(a,'request_json',response):

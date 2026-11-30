@@ -1,10 +1,11 @@
 # /// script
 # requires-python = ">=3.12"
+# dependencies = ["zeroconf>=0.148,<0.155"]
 # [tool.orcaslicer.plugin]
 # name = "AD5X Universal"
-# description = "Named AD5X destinations and IFS mapping for Flashforge and Kiln OS."
+# description = "AD5X discovery, IFS printing and the Brasa monitoring tab."
 # author = "Danilo Monteiro"
-# version = "0.1.3"
+# version = "0.2.0"
 # type = "printer-connection"
 # ///
 """Local LAN agent. No cloud, firmware writes or automatic print on discovery.
@@ -19,9 +20,11 @@ import codecs
 import hashlib
 import http.client
 import io
+import ipaddress
 import json
 import os
 import pathlib
+import queue
 import re
 import sys
 import threading
@@ -36,9 +39,27 @@ try:
 except ImportError:  # Pure protocol tests do not need the embedded application.
     orca = None
 
+# The import machinery otherwise opens anonymous descriptors to cache these
+# modules. Orca cannot associate those writes with a file permission.
+previous_cache_setting = sys.dont_write_bytecode
+try:
+    sys.dont_write_bytecode = True
+    codecs.lookup("idna")
+    from zeroconf import (
+        DNSQuestionType, InterfaceChoice, IPVersion,
+        ServiceBrowser, ServiceStateChange, Zeroconf,
+    )
+except ImportError:
+    Zeroconf = None
+finally:
+    sys.dont_write_bytecode = previous_cache_setting
+
 AGENT_ID = "ad5x_universal"
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 CONFIG = pathlib.Path(__file__).with_name("printers.json")
+PANEL = pathlib.Path(__file__).with_name("brasa.html")
+BRASA_SERVICE = "_brasa-ad5x._tcp.local."
+DISCOVERY_SOCKETS = ("('0.0.0.0', 0)", "('224.0.0.251', 5353)")
 
 
 def orca_job_directory():
@@ -59,7 +80,7 @@ def rgb(value):
     return "#" + value
 
 
-def request_json(printer, path, body=None):
+def request_json(printer, path, body=None, *, timeout=5):
     host = printer["host"]
     port = 8898 if printer["firmware"] == "flashforge" else 80
     data = None if body is None else json.dumps(body).encode()
@@ -69,15 +90,16 @@ def request_json(printer, path, body=None):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
-    result = json.load(urllib.request.build_opener(NoRedirect).open(req, timeout=5))
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as response:
+        result = json.load(response)
     if result.get("code", 0) != 0 or "error" in result:
         raise ValueError("Impressora recusou a solicitação")
     return result
 
 
-def snapshot(printer):
+def snapshot(printer, *, timeout=5):
     if printer["firmware"] == "flashforge":
-        d = request_json(printer, "/detail", {"serialNumber": printer["serial"], "checkCode": printer["access_code"]})["detail"]
+        d = request_json(printer, "/detail", {"serialNumber": printer["serial"], "checkCode": printer["access_code"]}, timeout=timeout)["detail"]
         slots = [{"id": int(s["slotId"]) - 1, "loaded": bool(s["hasFilament"]),
                   "material": s["materialName"], "color": rgb(s["materialColor"])}
                  for s in d.get("matlStationInfo", {}).get("slotInfos", [])]
@@ -87,7 +109,7 @@ def snapshot(printer):
                 "bed": d["platTemp"], "bed_target": d["platTargetTemp"],
                 "progress": 100 * d["printProgress"], "filename": d["printFileName"],
                 "current": int(d.get("matlStationInfo", {}).get("currentSlot", 0)) - 1}
-    d = request_json(printer, "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&webhooks&ifs&ifs_materials")["result"]["status"]
+    d = request_json(printer, "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&webhooks&ifs&ifs_materials", timeout=timeout)["result"]["status"]
     ifs = d.get("ifs", {})
     present = set(ifs.get("loaded_channels") or ()) if ifs.get("connected") else set()
     materials = d.get("ifs_materials", {}).get("slots", {})
@@ -99,10 +121,172 @@ def snapshot(printer):
                       "color": rgb(material.get("color")), "filament_id": material.get("filament_id") or ""})
     ps, e, b = d["print_stats"], d["extruder"], d["heater_bed"]
     return {"slots": slots, "state": "FAILED" if d.get("webhooks", {}).get("state", "ready") != "ready" else {"printing": "RUNNING", "paused": "PAUSE", "complete": "FINISH", "standby": "IDLE", "error": "FAILED"}.get(ps["state"], "UNKNOWN"),
-            "version": "Kiln OS", "nozzle": e["temperature"], "nozzle_target": e["target"],
+            "version": "Brasa / Kiln OS", "nozzle": e["temperature"], "nozzle_target": e["target"],
             "bed": b["temperature"], "bed_target": b["target"],
             "progress": d["virtual_sdcard"]["progress"] * 100, "filename": ps["filename"],
             "current": (ifs.get("channel") or 0) - 1 if ifs.get("connected") else -1}
+
+
+def load_targets():
+    try:
+        return json.loads(CONFIG.read_text(encoding="utf-8"))["printers"]
+    except FileNotFoundError:
+        return []
+
+
+def device_id(printer):
+    return printer.get("discovery_id") or printer["host"]
+
+
+def verify_ad5x(info):
+    """An mDNS announcement is a candidate, not a compatible print destination."""
+    if info.port != 80 or info.properties.get(b"model") != b"AD5X":
+        return None
+    ident = str(uuid.UUID(info.properties[b"uuid"].decode("ascii")))
+    name = info.properties.get(b"name", b"").decode("utf-8").strip()
+    for address in info.parsed_addresses():
+        ip = ipaddress.ip_address(address)
+        if ip.version != 4 or ip.is_loopback or ip.is_multicast or ip.is_unspecified:
+            continue
+        target = {"name": name[:64] or "AD5X " + ident[:6].upper(), "host": str(ip),
+                  "firmware": "moonraker", "discovery_id": "brasa-" + ident}
+        try:
+            result = request_json(target, "/server/info", timeout=2)["result"]
+            if "kiln_os" not in result.get("components", ()):
+                continue
+            objects = request_json(target, "/printer/objects/list", timeout=2)["result"]["objects"]
+            if not {"ifs", "ifs_materials"}.issubset(objects):
+                continue
+            return target
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
+class PrinterDirectory:
+    def __init__(self, targets):
+        self.manual = tuple(targets)
+        self.discovered = {}
+        self.readings = {}
+        self.lock = threading.RLock()
+        self.worker = None
+        self.agent = None
+        self.panel_until = 0
+        self.discovery_available = None
+
+    def targets(self):
+        with self.lock:
+            registered = {p["host"] for p in self.manual}
+            return (*self.manual, *(p for p in self.discovered.values() if p["host"] not in registered))
+
+    def target(self, destination):
+        for printer in self.targets():
+            if destination and destination in (device_id(printer), printer["host"], printer.get("id")):
+                return printer
+        raise ValueError("Destino AD5X não cadastrado")
+
+    def ensure_worker(self):
+        with self.lock:
+            if not self.worker or not self.worker.is_alive():
+                self.worker = threading.Thread(target=self.run, daemon=True, name="AD5X local printers")
+                self.worker.start()
+
+    def attach(self, agent, active):
+        with self.lock:
+            if active:
+                self.agent = agent
+                self.ensure_worker()
+            elif self.agent is agent:
+                self.agent = None
+
+    def panel_state(self):
+        with self.lock:
+            self.panel_until = time.monotonic() + 12
+            self.ensure_worker()
+            printers = []
+            for printer in self.targets():
+                ident = device_id(printer)
+                measured = self.readings.get(ident)
+                reading = measured[1] if measured and time.monotonic() - measured[0] < 15 else None
+                # Send only the public name, endpoint and status to the page.
+                printers.append({"id": ident, "name": printer["name"], "firmware": printer["firmware"],
+                                 "web": "http://" + printer["host"] if printer["firmware"] == "moonraker" else None,
+                                 "seen": measured is not None, "reading": reading})
+            return {"type": "printers", "printers": printers, "discovery": self.discovery_available,
+                    "selected": self.agent.selected if self.agent else None}
+
+    def update_discovery(self, events, resolver):
+        for service, present in events.items():
+            printer = resolver(service) if present else None
+            with self.lock:
+                previous = self.discovered.pop(service, None)
+                if printer:
+                    self.discovered[service] = printer
+                if previous and previous != printer:
+                    self.readings.pop(device_id(previous), None)
+                agent = self.agent
+            if printer and printer != previous and agent and printer in self.targets():
+                agent.announce(printer)
+
+    def run(self):
+        events = queue.SimpleQueue()
+        zc = browser = None
+        with self.lock:
+            self.discovery_available = None
+        try:
+            if Zeroconf:
+                try:
+                    def on_service(zeroconf, service_type, name, state_change):
+                        events.put((name, state_change is not ServiceStateChange.Removed))
+
+                    # Request unicast replies on a temporary port. The OS
+                    # retains its multicast listener on port 5353.
+                    zc = Zeroconf(interfaces=InterfaceChoice.Default, ip_version=IPVersion.V4Only, unicast=True)
+                    browser = ServiceBrowser(zc, BRASA_SERVICE, handlers=[on_service], question_type=DNSQuestionType.QU)
+                except (OSError, RuntimeError):
+                    pass
+            with self.lock:
+                self.discovery_available = browser is not None
+
+            def resolve(name):
+                info = zc.get_service_info(BRASA_SERVICE, name, timeout=1200)
+                try:
+                    return verify_ad5x(info) if info else None
+                except (ValueError, KeyError, TypeError):
+                    return None
+
+            while True:
+                with self.lock:
+                    if not self.agent and self.panel_until <= time.monotonic():
+                        break
+                changes = {}
+                while not events.empty():
+                    service, present = events.get_nowait()
+                    changes[service] = present
+                self.update_discovery(changes, resolve)
+                for printer in self.targets():
+                    try:
+                        reading = snapshot(printer, timeout=2)
+                    except (OSError, ValueError, KeyError, TypeError):
+                        reading = None
+                    with self.lock:
+                        self.readings[device_id(printer)] = (time.monotonic(), reading)
+                        agent = self.agent
+                    if agent:
+                        agent.report(printer, reading)
+                time.sleep(2.5)
+        finally:
+            if browser:
+                browser.cancel()
+            if zc:
+                zc.close()
+            with self.lock:
+                for target in self.discovered.values():
+                    self.readings.pop(device_id(target), None)
+                self.discovered.clear()
+                self.worker = None
+                if self.agent or self.panel_until > time.monotonic():
+                    self.ensure_worker()
 
 
 def status_payload(s):
@@ -346,19 +530,16 @@ def multipart_upload(printer, filename, data, mappings, start, params, cancel=No
 
 if orca:
     pa = orca.printer_agent
+    directory = None
 
     class AD5XAgent(pa.PrinterAgentBase):
         def __init__(self):
             super().__init__()
             self.callbacks = {}
             self.selected = ""
-            self.targets = json.loads(CONFIG.read_text())["printers"]
-            self.stop = threading.Event()
-            self.thread = None
-            self.cache = {}
 
         def get_name(self): return "AD5X Universal"
-        def get_agent_info(self): return pa.AgentInfo(AGENT_ID, "AD5X Universal", VERSION, "Flashforge e Kiln OS com IFS")
+        def get_agent_info(self): return pa.AgentInfo(AGENT_ID, "AD5X Universal", VERSION, "Flashforge e Brasa OS com IFS")
         def _store(self, key, fn): self.callbacks[key] = fn; return 0
         def set_on_ssdp_msg_fn(self, fn): return self._store("ssdp", fn)
         def set_on_local_connect_fn(self, fn): return self._store("local_connect", fn)
@@ -373,46 +554,38 @@ if orca:
             fn = self.callbacks.get(key)
             if fn: fn(*args)
         def _target(self, dev):
-            for p in self.targets:
-                if dev in (p["host"], p.get("id")):
-                    return p
-            raise ValueError("Destino AD5X não cadastrado")
-        def _announce(self):
-            for p in self.targets:
-                self._emit("ssdp", json.dumps({"dev_id": p["host"], "dev_name": p["name"], "dev_ip": p["host"], "dev_type": "Flashforge-AD5X", "dev_signal": "", "connect_type": "lan", "bind_state": "free"}))
-        def _poll(self, stop):
-            while not stop.is_set():
-                for p in self.targets:
-                    if stop.is_set(): break
-                    try:
-                        s = snapshot(p)
-                        self.cache[p["host"]] = (time.monotonic(), s)
-                        if p["host"] == self.selected:
-                            self._emit("local_connect", 0, p["host"], "")
-                        self._emit("local_message", p["host"], json.dumps(status_payload(s)))
-                    except Exception:
-                        self.cache.pop(p["host"], None)
-                        self._emit("local_connect", 2, p["host"], "AD5X indisponível")
-                stop.wait(3)
+            return directory.target(dev)
+        def announce(self, p):
+            self._emit("ssdp", json.dumps({"dev_id": device_id(p), "dev_name": p["name"],
+                       "dev_ip": p["host"], "dev_type": "Flashforge-AD5X", "dev_signal": "",
+                       "connect_type": "lan", "bind_state": "free"}))
+        def report(self, printer, reading):
+            ident = device_id(printer)
+            if reading is None:
+                self._emit("local_connect", 2, ident, "AD5X indisponível")
+                return
+            if self.selected in (ident, printer["host"]):
+                self._emit("local_connect", 0, ident, "")
+            self._emit("local_message", ident, json.dumps(status_payload(reading)))
         def start_discovery(self, start, sending):
             if start:
-                self._announce()
-                if not self.thread or not self.thread.is_alive() or self.stop.is_set():
-                    self.stop = threading.Event()
-                    self.thread = threading.Thread(target=self._poll, args=(self.stop,), daemon=True, name="AD5X status")
-                    self.thread.start()
-            else: self.stop.set()
+                for printer in directory.targets():
+                    self.announce(printer)
+            directory.attach(self, start)
             return True
+        def on_unload(self): directory.attach(self, False)
         def get_user_selected_machine(self): return self.selected
         def set_user_selected_machine(self, dev_id): self.selected = dev_id; return 0
         def connect_printer(self, params):
-            self._target(params.dev_id)
-            self.selected = params.dev_id
+            self.selected = device_id(self._target(params.dev_id))
             self.start_discovery(True, False)
             return 0
-        def disconnect_printer(self): self.stop.set(); self.selected = ""; return 0
+        def disconnect_printer(self): directory.attach(self, False); self.selected = ""; return 0
         def get_filament_sync_mode(self): return pa.FilamentSyncMode.Subscription
-        def fetch_filament_info(self, dev_id, sync_mode=None): return dev_id in self.cache
+        def fetch_filament_info(self, dev_id, sync_mode=None):
+            with directory.lock:
+                measurement = directory.readings.get(dev_id)
+                return bool(measurement and measurement[1] and time.monotonic() - measurement[0] < 15)
         def send_message(self, *args): return -7010
         def send_message_to_printer(self, dev_id, json_str, qos, flag):
             # Status/version requests are served by polling; no motion or heater commands.
@@ -447,7 +620,7 @@ if orca:
         def start_sdcard_print(self, *args): return -7010
         def bind_detect(self, dev_ip, sec_link, detect):
             p = self._target(dev_ip); snapshot(p)
-            detect.dev_id = p["host"]; detect.dev_name = p["name"]; detect.model_id = "Flashforge-AD5X"; detect.connect_type = "lan"; detect.bind_state = "free"
+            detect.dev_id = device_id(p); detect.dev_name = p["name"]; detect.model_id = "Flashforge-AD5X"; detect.connect_type = "lan"; detect.bind_state = "free"
             return 0
         def check_cert(self): return 0
         def ping_bind(self, ping_code): return 0
@@ -455,14 +628,34 @@ if orca:
         def unbind(self, dev_id): return 0
         def request_bind_ticket(self): return (0, "")
 
+    if hasattr(orca, "pages"):
+        class BrasaPage(orca.pages.PagesPluginCapabilityBase):
+            def get_name(self):
+                return "Brasa"
+
+            def get_ui(self):
+                return PANEL.read_text(encoding="utf-8")
+
+            def on_message(self, data):
+                if isinstance(data, dict) and data.get("type") == "refresh":
+                    self.post_message(directory.panel_state())
+
+            def on_unload(self):
+                with directory.lock:
+                    directory.panel_until = 0
+
     @orca.plugin
     class AD5XPackage(orca.base):
         def register_capabilities(self):
-            targets = json.loads(CONFIG.read_text())["printers"]
+            global directory
+            directory = PrinterDirectory(load_targets())
             job_dir = orca_job_directory()
             orca.request_permissions(
                 fs_read=[str(job_dir / "*")] if job_dir else [],
                 threading=True,
-                network_http=["http://" + p["host"] for p in targets],
+                network_http=["http://" + p["host"] for p in directory.manual],
+                network_socket=list(DISCOVERY_SOCKETS) if Zeroconf else [],
             )
             orca.register_capability(AD5XAgent)
+            if hasattr(orca, "pages"):
+                orca.register_capability(BrasaPage)

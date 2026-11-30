@@ -8,11 +8,15 @@ Choose which **Flashforge Adventurer 5X** will print in OrcaSlicer, then pick th
 
 1. [Download the plugin ZIP](https://github.com/dmonteirosouza/ad5x-universal/archive/refs/heads/main.zip) and open it.
 2. Close OrcaSlicer. In Finder, choose **Go → Go to Folder** and enter `~/Library/Application Support/OrcaSlicer/orca_plugins`. If the folder does not exist, create `orca_plugins` inside the OrcaSlicer folder.
-3. Inside `orca_plugins`, create a folder named `ad5x_universal`. Copy `ad5x_universal.py` and `printers.example.json` into it.
-4. Rename `printers.example.json` to `printers.json` and fill in your printer details. [See what to enter](docs/setup.en.md#add-your-printers)
+3. Inside `orca_plugins`, create a folder named `ad5x_universal`. Copy `ad5x_universal.py` and `brasa.html` into it.
+4. For stock firmware or manual setup, also copy `printers.example.json`, rename it to `printers.json`, and enter your printer details. [See what to enter](docs/setup.en.md#add-your-printers)
 5. Open OrcaSlicer, enable **Use printer agents instead of print hosts** in Preferences, and check that **AD5X Universal** is enabled in the plugins list. [Set up your profile once](docs/setup.en.md#set-up-the-profile)
 
-## Send a print
+## View printers and send a print
+
+The **Brasa** tab shows temperatures, print progress, and all four IFS slots. An AD5X running Brasa with discovery enabled appears by name in this tab and in the print dialog when it is on the same local network. On a Brasa printer, **Open Fluidd** opens its web dashboard.
+
+The first time you enable the plugin, OrcaSlicer may ask for network access for discovery and for the printer address.
 
 With the Universal profile selected, slice the plate and choose **Print plate**. Pick the printer by name, check slots A1 through A4, then send the job.
 

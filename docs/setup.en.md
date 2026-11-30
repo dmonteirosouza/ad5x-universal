@@ -4,7 +4,7 @@
 
 ## Add your printers
 
-Open `printers.json` as plain text and keep the quotes and commas from the example. For each printer, replace the name and IP address with the details from its touchscreen.
+Brasa printers with discovery enabled appear automatically on the local network. To add a printer manually, open `printers.json` as plain text and keep the quotes and commas from the example. Enter the name and IP address shown on its screen.
 
 - **Stock Flashforge firmware.** Enter `flashforge` in the `firmware` field, then enter your serial number and LAN access code.
 - **Brasa OS or Kiln OS.** Enter `moonraker` in the `firmware` field. The example for this printer has only a name, type, and address.

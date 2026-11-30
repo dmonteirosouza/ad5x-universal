@@ -4,7 +4,7 @@
 
 ## Cadastre as impressoras
 
-Abra `printers.json` como texto puro e mantenha as aspas e vírgulas do exemplo. Para cada impressora, troque o nome e o endereço IP pelos que aparecem no painel da máquina.
+O Brasa com descoberta ativa aparece automaticamente na mesma rede local. Para cadastrar uma impressora manualmente, abra `printers.json` como texto puro e mantenha as aspas e vírgulas do exemplo. Troque o nome e o endereço IP pelos que aparecem no painel da máquina.
 
 - **Firmware original da Flashforge.** Use `flashforge` no campo `firmware` e preencha o número de série e o código de acesso LAN.
 - **Brasa OS ou Kiln OS.** Use `moonraker` no campo `firmware`. O exemplo dessa impressora tem apenas nome, tipo e endereço.

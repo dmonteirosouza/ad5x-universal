@@ -8,11 +8,15 @@ Escolha qual **Flashforge Adventurer 5X** vai imprimir no OrcaSlicer e em quais 
 
 1. [Baixe o ZIP do plugin](https://github.com/dmonteirosouza/ad5x-universal/archive/refs/heads/main.zip) e abra-o.
 2. Feche o OrcaSlicer. No Finder, abra **Ir → Ir para a pasta** e digite `~/Library/Application Support/OrcaSlicer/orca_plugins`. Se a pasta ainda não existir, crie `orca_plugins` dentro da pasta do OrcaSlicer.
-3. Dentro de `orca_plugins`, crie uma pasta chamada `ad5x_universal` e coloque `ad5x_universal.py` e `printers.example.json` nela.
-4. Renomeie `printers.example.json` para `printers.json` e preencha os dados das suas impressoras. [Veja o que preencher](docs/configuracao.md#cadastre-as-impressoras)
+3. Dentro de `orca_plugins`, crie uma pasta chamada `ad5x_universal` e coloque `ad5x_universal.py` e `brasa.html` nela.
+4. Para impressoras com firmware original ou cadastro manual, copie também `printers.example.json`, renomeie para `printers.json` e preencha os dados da sua máquina. [Veja o que preencher](docs/configuracao.md#cadastre-as-impressoras)
 5. Abra o OrcaSlicer, ative **Usar agentes de impressora em vez de hosts de impressão** nas preferências e confira se **AD5X Universal** aparece habilitado nos plugins. [Configure seu perfil uma vez](docs/configuracao.md#configure-o-perfil)
 
-## Enviar uma impressão
+## Ver as impressoras e enviar uma impressão
+
+A aba **Brasa** mostra as temperaturas, o progresso e os quatro slots do IFS. Quando uma AD5X com anúncio de descoberta do Brasa estiver na mesma rede do Orca, ela aparece por nome nessa aba e no seletor de envio. Em uma máquina com Brasa, **Abrir Fluidd** dá acesso ao painel web.
+
+Na primeira ativação, o Orca pode pedir acesso de rede para a descoberta e para o endereço da impressora.
 
 Com o perfil Universal selecionado, fatie a placa e clique em **Imprimir placa**. Escolha a impressora pelo nome, confira os slots A1 a A4 e envie.
 
