@@ -4,7 +4,7 @@
 # name = "AD5X Universal"
 # description = "Named AD5X destinations and IFS mapping for Flashforge and Kiln OS."
 # author = "Danilo Monteiro"
-# version = "0.1.2"
+# version = "0.1.3"
 # type = "printer-connection"
 # ///
 """Local LAN agent. No cloud, firmware writes or automatic print on discovery.
@@ -37,7 +37,7 @@ except ImportError:  # Pure protocol tests do not need the embedded application.
     orca = None
 
 AGENT_ID = "ad5x_universal"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 CONFIG = pathlib.Path(__file__).with_name("printers.json")
 
 
@@ -85,7 +85,7 @@ def snapshot(printer):
         return {"slots": slots, "state": state, "version": d["firmwareVersion"],
                 "nozzle": d["rightTemp"], "nozzle_target": d["rightTargetTemp"],
                 "bed": d["platTemp"], "bed_target": d["platTargetTemp"],
-                "progress": d["printProgress"], "filename": d["printFileName"],
+                "progress": 100 * d["printProgress"], "filename": d["printFileName"],
                 "current": int(d.get("matlStationInfo", {}).get("currentSlot", 0)) - 1}
     d = request_json(printer, "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&webhooks&ifs&ifs_materials")["result"]["status"]
     ifs = d.get("ifs", {})
@@ -221,6 +221,15 @@ def adapt_gcode(text, firmware, mapping, *, bed_leveling=None):
         raise ValueError("Projeto de outro firmware: selecione o perfil AD5X Universal e fatie novamente")
     if not neutral and firmware == "flashforge":
         return text.encode()  # Existing original jobs use API tool-to-slot mappings.
+    lines = text.splitlines()
+    layer_markers = {}
+    if neutral and firmware == "moonraker" and not re.search(r"^[ \t]*SET_PRINT_STATS_INFO\b", text, re.M | re.I):
+        declared = re.search(r"^;[ \t]*total layer number:[ \t]*(\d+)[ \t]*$", text, re.M)
+        if declared:
+            markers = [index for index, line in enumerate(lines) if line.strip() in (";LAYER_CHANGE", "; LAYER_CHANGE")]
+            if declared[1] == str(len(markers)):
+                layer_markers = {index: layer for layer, index in enumerate(markers, start=1)}
+
     out = []
     if firmware == "moonraker":
         seen = set()
@@ -231,7 +240,11 @@ def adapt_gcode(text, firmware, mapping, *, bed_leveling=None):
                 continue
             seen.add(tool)
             out.append(f"; brasa_tool: T{tool} {material} {rgb(item['toolMaterialColor'])}")
-    for line in text.splitlines():
+    tracking_layers = False
+    for index, line in enumerate(lines):
+        if tracking_layers and index in layer_markers:
+            out.extend((line, f"SET_PRINT_STATS_INFO CURRENT_LAYER={layer_markers[index]}"))
+            continue
         command = line.split(";", 1)[0].strip()
         if command.startswith(("AD5X_START ", "PRINT_START ")):
             args = dict(re.findall(r"([A-Z_]+)=(-?[\d.]+)", command))
@@ -246,9 +259,13 @@ def adapt_gcode(text, firmware, mapping, *, bed_leveling=None):
                 if bed_leveling is not None:
                     start += f" LEVEL={int(bed_leveling)}"
                 out.append(start)
+                if layer_markers:
+                    out.append(f"SET_PRINT_STATS_INFO TOTAL_LAYER={len(layer_markers)}")
+                    tracking_layers = True
             else:
                 out += [f"M190 S{bed:g}", f"M109 S{temp:g}", f"T{tool}", "G90", "M83", "G1 Z2 F6000", "G1 X50 Y1 Z0.25 F4800", "G1 X70 E3 F900", "G1 X200 E10 F1800", "G0 Y1.4", "G1 X130 E5 F1800", "G92 E0"]
         elif command == "AD5X_END":
+            tracking_layers = False
             out += (["PRINT_END"] if firmware == "moonraker" else ["G1 E-3 F3600", "G0 X50 Y50 F30000", "M104 S0", "M140 S0", "M107", "M84"])
         elif command == "AD5X_PAUSE":
             out.append("PAUSE" if firmware == "moonraker" else "M25")

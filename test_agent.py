@@ -56,6 +56,19 @@ class AgentTests(unittest.TestCase):
   for level in (False,True):
    output=a.adapt_gcode(g,'moonraker',m,bed_leveling=level).decode()
    self.assertIn(f'PRINT_START BED=60 EXTRUDER=220 TOOL=2 LEVEL={int(level)}\n',output)
+
+ def test_orca_reports_layers_to_brasa_only(self):
+  mapping=a.mapping_from_params(self.params([2]),self.slots)
+  src=('; total layer number: 2\nAD5X_START BED=60 EXTRUDER=220 TOOL=0\n'
+       ';LAYER_CHANGE\nG1 Z.2\n; LAYER_CHANGE\nG1 Z.4\nAD5X_END\n')
+  brasa=a.adapt_gcode(src,'moonraker',mapping,bed_leveling=True)
+  self.assertIn(b'PRINT_START BED=60 EXTRUDER=220 TOOL=2 LEVEL=1\nSET_PRINT_STATS_INFO TOTAL_LAYER=2',brasa)
+  self.assertIn(b';LAYER_CHANGE\nSET_PRINT_STATS_INFO CURRENT_LAYER=1\nG1 Z.2',brasa)
+  self.assertIn(b'; LAYER_CHANGE\nSET_PRINT_STATS_INFO CURRENT_LAYER=2\nG1 Z.4',brasa)
+  self.assertNotIn(b'SET_PRINT_STATS_INFO',a.adapt_gcode(src,'flashforge',mapping))
+  self.assertNotIn(b'SET_PRINT_STATS_INFO',a.adapt_gcode(src.replace('number: 2','number: 3'),'moonraker',mapping))
+  with_stats=src.replace('G1 Z.2','SET_PRINT_STATS_INFO CURRENT_LAYER=1\nG1 Z.2')
+  self.assertEqual(a.adapt_gcode(with_stats,'moonraker',mapping).count(b'SET_PRINT_STATS_INFO'),1)
  def test_unmapped_tool_is_rejected(self):
   m=a.mapping_from_params(self.params([0]),self.slots)
   with self.assertRaises(ValueError):a.adapt_gcode('AD5X_START BED=60 EXTRUDER=220 TOOL=0\nT1','moonraker',m)
@@ -161,6 +174,14 @@ class AgentTests(unittest.TestCase):
    return {'result':{'status':status}}
   with patch.object(a,'request_json',response):
    self.assertEqual(a.snapshot({'firmware':'moonraker'})['state'],'FAILED')
+
+ def test_flashforge_fraction_is_reported_to_orca_as_a_percentage(self):
+  from unittest.mock import patch
+  payload={'status':'printing','firmwareVersion':'test','rightTemp':220,'rightTargetTemp':220,
+           'platTemp':65,'platTargetTemp':65,'printProgress':0.383211,'printFileName':'test.gcode.3mf'}
+  with patch.object(a,'request_json',return_value={'detail':payload}):
+   state=a.snapshot({'firmware':'flashforge','serial':'example','access_code':'example'})
+  self.assertEqual(a.status_payload(state)['print']['mc_percent'],38)
 
  def test_kiln_slot_presence_uses_the_live_sensor(self):
   from unittest.mock import patch
