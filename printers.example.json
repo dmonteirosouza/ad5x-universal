@@ -1,0 +1,16 @@
+{
+  "printers": [
+    {
+      "name": "AD5X Flashforge",
+      "firmware": "flashforge",
+      "host": "192.0.2.10",
+      "serial": "YOUR_PRINTER_SERIAL",
+      "access_code": "YOUR_LAN_ACCESS_CODE"
+    },
+    {
+      "name": "AD5X Brasa",
+      "firmware": "moonraker",
+      "host": "192.0.2.11"
+    }
+  ]
+}

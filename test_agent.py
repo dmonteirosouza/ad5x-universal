@@ -1,0 +1,129 @@
+import importlib.util
+import json
+import types
+import unittest
+import io
+import zipfile
+import tempfile
+import pathlib
+spec=importlib.util.spec_from_file_location('agent',pathlib.Path(__file__).with_name('ad5x_universal.py'))
+a=importlib.util.module_from_spec(spec);spec.loader.exec_module(a)
+class AgentTests(unittest.TestCase):
+ def setUp(self):
+  self.slots=[{'id':i,'loaded':True,'material':'PLA','color':'#123456'} for i in range(4)]
+ def params(self,mapping):
+  return types.SimpleNamespace(ams_mapping=json.dumps(mapping),ams_mapping_info='[]')
+ def test_slots_are_one_based_and_tools_do_not_compact(self):
+  m=a.mapping_from_params(self.params([0,-1,2,1,0]),self.slots)
+  self.assertEqual([(x['toolId'],x['slotId']) for x in m],[(0,1),(2,3),(3,2),(4,1)])
+ def test_same_slot_for_two_colors_is_allowed(self):
+  self.assertEqual(len(a.mapping_from_params(self.params([0,1,2,3,0]),self.slots)),5)
+ def test_empty_and_invalid_are_rejected(self):
+  self.slots[2]['loaded']=False
+  for v in [[2],[4],[255],['1'],[-1]]:
+   with self.assertRaises(ValueError):a.mapping_from_params(self.params(v),self.slots)
+ def test_material_mismatch_is_rejected(self):
+  p=self.params([0]);p.ams_mapping_info='[{"filamentType":"PETG"}]'
+  with self.assertRaises(ValueError):a.mapping_from_params(p,self.slots)
+ def test_both_firmwares_and_all_toolchanges(self):
+  m=a.mapping_from_params(self.params([2,0]),self.slots)
+  g='AD5X_START BED=60 EXTRUDER=220 TOOL=0\nG1 X10\nAD5X_TOOL TOOL=1\nAD5X_END\n'
+  kiln=a.adapt_gcode(g,'moonraker',m).decode();ff=a.adapt_gcode(g,'flashforge',m).decode()
+  self.assertIn('PRINT_START BED=60 EXTRUDER=220 TOOL=2',kiln);self.assertIn('\nT0\n',kiln)
+  self.assertIn('G1 X50 Y1 Z0.25',ff);self.assertIn('\nT0\n',ff);self.assertIn('\nT1\n',ff)
+  self.assertNotIn('\nAD5X_',ff);self.assertNotIn('\nAD5X_',kiln)
+ def test_cross_firmware_legacy_is_rejected(self):
+  m=a.mapping_from_params(self.params([0]),self.slots)
+  for fw,g in [('flashforge','PRINT_START BED=60 EXTRUDER=220 TOOL=0'),('moonraker','M190 S60')]:
+   with self.assertRaises(ValueError):a.adapt_gcode(g,fw,m)
+ def test_leveling_capability_and_kiln_option(self):
+  s=dict(slots=self.slots,state='IDLE',version='test',progress=0,filename='',
+         nozzle=20,nozzle_target=0,bed=20,bed_target=0,current=0)
+  self.assertEqual(a.status_payload(s)['print']['support_bed_leveling'],1)
+  m=a.mapping_from_params(self.params([2]),self.slots)
+  g='AD5X_START BED=60 EXTRUDER=220 TOOL=0\n'
+  for level in (False,True):
+   output=a.adapt_gcode(g,'moonraker',m,bed_leveling=level).decode()
+   self.assertIn(f'PRINT_START BED=60 EXTRUDER=220 TOOL=2 LEVEL={int(level)}\n',output)
+ def test_unmapped_tool_is_rejected(self):
+  m=a.mapping_from_params(self.params([0]),self.slots)
+  with self.assertRaises(ValueError):a.adapt_gcode('AD5X_START BED=60 EXTRUDER=220 TOOL=0\nT1','moonraker',m)
+ def test_plate_selection(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=pathlib.Path(d)/'test.3mf'
+   with zipfile.ZipFile(p,'w',zipfile.ZIP_DEFLATED) as z:
+    z.writestr('Metadata/plate_1.gcode','first');z.writestr('Metadata/plate_2.gcode','\ufeffsecond')
+    z.writestr('Metadata/miniatura-ação.png',b'image')
+   self.assertEqual(a.read_job(p,2),'second')
+   with self.assertRaises(ValueError):a.read_job(p,3)
+   gcode=p.with_suffix('.gcode')
+   gcode.write_bytes(b'\xef\xbb\xbf; plain gcode')
+   self.assertEqual(a.read_job(gcode,1),'; plain gcode')
+
+ def test_upload_201_and_print_false(self):
+  from unittest.mock import patch
+  recorded={}
+  class Connection:
+   def __init__(self,*args,**kw):pass
+   def putrequest(self,*args):recorded['request']=args
+   def putheader(self,k,v):recorded[k]=v
+   def endheaders(self):pass
+   def send(self,data):recorded.setdefault('data',bytearray()).extend(data)
+   def getresponse(self):return types.SimpleNamespace(status=201,read=lambda:b'{"print_started":false,"print_queued":false}')
+   def close(self):pass
+  params=types.SimpleNamespace(task_bed_leveling=False,task_record_timelapse=False)
+  with patch.object(a.http.client,'HTTPConnection',Connection):
+   a.multipart_upload({'host':'printer','firmware':'moonraker'},'test.gcode',b';test',[],False,params)
+  self.assertIn(b'name="print"\r\n\r\nfalse',recorded['data'])
+ def test_flashforge_upload_mapping_header(self):
+  from unittest.mock import patch
+  import base64
+  recorded={}
+  class Connection:
+   def __init__(self,*args,**kw):pass
+   def putrequest(self,*args):recorded['request']=args
+   def putheader(self,k,v):recorded[k]=v
+   def endheaders(self):pass
+   def send(self,data):pass
+   def getresponse(self):return types.SimpleNamespace(status=200,read=lambda:b'{"code":0}')
+   def close(self):pass
+  params=types.SimpleNamespace(task_bed_leveling=True,task_record_timelapse=False)
+  mapping=a.mapping_from_params(self.params([2,-1,0]),self.slots)
+  with patch.object(a.http.client,'HTTPConnection',Connection):
+   a.multipart_upload({'host':'printer','firmware':'flashforge','serial':'example','access_code':'example'},'test.gcode',b';test',mapping,False,params)
+  self.assertEqual(recorded['printNow'],'false')
+  self.assertEqual(recorded['levelingBeforePrint'],'true')
+  self.assertEqual(recorded['gcodeToolCnt'],'2')
+  self.assertEqual(json.loads(base64.b64decode(recorded['materialMappings'])),mapping)
+  params.task_bed_leveling=False
+  with patch.object(a.http.client,'HTTPConnection',Connection):
+   a.multipart_upload({'host':'printer','firmware':'flashforge','serial':'example','access_code':'example'},'test.gcode',b';test',mapping,False,params)
+  self.assertEqual(recorded['levelingBeforePrint'],'false')
+
+
+ def test_shutdown_is_not_reported_as_a_normal_pause(self):
+  from unittest.mock import patch
+  status={'print_stats':{'state':'paused','filename':'test.gcode'},'extruder':{'temperature':100,'target':255},'heater_bed':{'temperature':60,'target':0},'virtual_sdcard':{'progress':0.25},'webhooks':{'state':'shutdown'}}
+  def response(printer,path,body=None):
+   if 'lane_data' in path:return {'result':{'value':{'lane1':{'lane':'0','loaded':True,'material':'PLA','color':'#FFFFFF'}}}}
+   return {'result':{'status':status}}
+  with patch.object(a,'request_json',response):
+   self.assertEqual(a.snapshot({'firmware':'moonraker'})['state'],'FAILED')
+
+ def test_kiln_slot_presence_uses_the_live_sensor(self):
+  from unittest.mock import patch
+  status={
+   'print_stats':{'state':'standby','filename':''},
+   'extruder':{'temperature':29,'target':0},'heater_bed':{'temperature':29,'target':0},
+   'virtual_sdcard':{'progress':0},'webhooks':{'state':'ready'},
+   'ifs':{'connected':True,'loaded_channels':[1,2],'channel':2},
+   'ifs_materials':{'slots':{'1':{'type':'PLA','color':'#FFFFFF'},'2':{'type':'PETG','color':'#000000'}}},
+  }
+  with patch.object(a,'request_json',return_value={'result':{'status':status}}) as get:
+   live=a.snapshot({'firmware':'moonraker'})
+   get.assert_called_once()
+  self.assertEqual([(s['loaded'],s['material']) for s in live['slots']],
+                   [(True,'PLA'),(True,'PETG'),(False,''),(False,'')])
+  self.assertEqual(live['current'],1)
+
+if __name__=='__main__':unittest.main()
