@@ -24,7 +24,25 @@ Faça isso uma vez para o perfil que você vai usar com o plugin.
 | Início da máquina | `AD5X_START BED=[bed_temperature_initial_layer_single] EXTRUDER=[nozzle_temperature_initial_layer] TOOL=[initial_tool]` |
 | Fim da máquina | `AD5X_END` |
 | Troca de filamento | `T[next_extruder]` |
+| Pausa | `AD5X_PAUSE` |
 
 Salve o perfil e fatie a placa novamente. O plugin traduz esses comandos na hora de enviar. Arquivos que contêm essas linhas precisam passar pelo plugin antes de serem impressos.
 
+Na Flashforge original, envie uma placa por vez. O plugin conserva o 3MF
+fatiado, com a miniatura e as informações da peça. No Brasa OS, ele envia o
+G-code da placa selecionada.
+
 Se o Orca pedir permissão, confira se o pedido é para os endereços das suas impressoras ou para a pasta temporária de modelos do Orca.
+
+## Quando duas cores compartilham um slot
+
+O seletor do Orca é para associar cada filamento do projeto a um slot. O
+plugin interrompe o envio se dois filamentos estiverem associados ao mesmo
+slot. A impressora precisa de uma pausa explícita para dar tempo de trocar
+a bobina.
+
+Quando a primeira cor termina antes de a segunda começar, use o mesmo
+filamento no fatiador para as duas partes. Fatie e, na prévia, adicione uma
+pausa na camada em que a segunda cor começa. Na hora de enviar, selecione o
+slot dessa bobina uma única vez. Confira se a pausa ficou antes da parte da
+segunda cor. A troca física no Brasa OS ainda está em validação.

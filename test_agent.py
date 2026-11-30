@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import types
 import unittest
@@ -16,8 +17,18 @@ class AgentTests(unittest.TestCase):
  def test_slots_are_one_based_and_tools_do_not_compact(self):
   m=a.mapping_from_params(self.params([0,-1,2,1,0]),self.slots)
   self.assertEqual([(x['toolId'],x['slotId']) for x in m],[(0,1),(2,3),(3,2),(4,1)])
- def test_same_slot_for_two_colors_is_allowed(self):
-  self.assertEqual(len(a.mapping_from_params(self.params([0,1,2,3,0]),self.slots)),5)
+ def test_same_slot_for_two_colors_requires_an_explicit_sliced_pause(self):
+  mappings=a.mapping_from_params(self.params([0,1,2,3,0]),self.slots)
+  job='AD5X_START BED=60 EXTRUDER=220 TOOL=0\nT1\nT2\nT3\nT4\nAD5X_END\n'
+  for firmware in ('moonraker','flashforge'):
+   with self.subTest(firmware=firmware),self.assertRaisesRegex(ValueError,'A1.*filamentos 1 e 5'):
+    a.adapt_gcode(job,firmware,mappings)
+  prepared=a.mapping_from_params(self.params([0,1,2,3,-1]),self.slots)
+  job=job.replace('T4\n','AD5X_PAUSE\nT0\n')
+  for firmware,pause in (('moonraker','PAUSE'),('flashforge','M25')):
+   with self.subTest(firmware=firmware):
+    out=a.adapt_gcode(job,firmware,prepared).decode()
+    self.assertIn(f'\nT1\nT2\nT3\n{pause}\nT0\n',out)
  def test_empty_and_invalid_are_rejected(self):
   self.slots[2]['loaded']=False
   for v in [[2],[4],[255],['1'],[-1]]:
@@ -54,11 +65,52 @@ class AgentTests(unittest.TestCase):
    with zipfile.ZipFile(p,'w',zipfile.ZIP_DEFLATED) as z:
     z.writestr('Metadata/plate_1.gcode','first');z.writestr('Metadata/plate_2.gcode','\ufeffsecond')
     z.writestr('Metadata/miniatura-ação.png',b'image')
-   self.assertEqual(a.read_job(p,2),'second')
-   with self.assertRaises(ValueError):a.read_job(p,3)
+   self.assertEqual(a.decode_job(p.read_bytes(),2),'second')
+   with self.assertRaises(ValueError):a.decode_job(p.read_bytes(),3)
    gcode=p.with_suffix('.gcode')
    gcode.write_bytes(b'\xef\xbb\xbf; plain gcode')
-   self.assertEqual(a.read_job(gcode,1),'; plain gcode')
+   self.assertEqual(a.decode_job(gcode.read_bytes(),1),'; plain gcode')
+
+ def test_prepare_preserves_flashforge_package_and_recalculates_checksum(self):
+  mapping=a.mapping_from_params(self.params([2]),self.slots)
+  with tempfile.TemporaryDirectory() as folder:
+   file=pathlib.Path(folder)/'plate.gcode.3mf'
+   with zipfile.ZipFile(file,'w') as z:
+    z.writestr('Metadata/plate_1.gcode','AD5X_START BED=60 EXTRUDER=220 TOOL=0\nAD5X_END\n')
+    z.writestr('Metadata/plate_1.gcode.md5','old')
+    z.writestr('Metadata/slice_info.config','<config/>')
+    z.writestr('Metadata/plate_1.png',b'preview')
+   stock,suffix=a.prepare_job(file,1,'flashforge',mapping,bed_leveling=True,start=False)
+   self.assertEqual(suffix,'.gcode.3mf')
+   with zipfile.ZipFile(io.BytesIO(stock)) as z:
+    gcode=z.read('Metadata/plate_1.gcode')
+    self.assertIn(b'M190 S60\nM109 S220\nT0\n',gcode)
+    self.assertNotIn(b'AD5X_',gcode)
+    self.assertEqual(z.read('Metadata/plate_1.gcode.md5'),hashlib.md5(gcode).hexdigest().encode())
+    self.assertEqual(z.read('Metadata/plate_1.png'),b'preview')
+    self.assertEqual(z.read('Metadata/slice_info.config'),b'<config/>')
+   brasa,suffix=a.prepare_job(file,1,'moonraker',mapping,bed_leveling=True,start=False)
+   self.assertEqual(suffix,'.gcode')
+   self.assertIn(b'PRINT_START BED=60 EXTRUDER=220 TOOL=2 LEVEL=1',brasa)
+   with zipfile.ZipFile(file,'a') as z:
+    z.writestr('Metadata/plate_2.gcode','AD5X_START BED=60 EXTRUDER=220 TOOL=0\nAD5X_END\n')
+   with self.assertRaisesRegex(ValueError,'uma placa'):
+    a.prepare_job(file,1,'flashforge',mapping,bed_leveling=False,start=False)
+
+ def test_stock_upload_only_needs_a_sliced_package(self):
+  mapping=a.mapping_from_params(self.params([0]),self.slots)
+  with tempfile.TemporaryDirectory() as folder:
+   file=pathlib.Path(folder)/'plate.gcode'
+   file.write_text('AD5X_START BED=60 EXTRUDER=220 TOOL=0\n')
+   with self.assertRaisesRegex(ValueError,'pacote 3MF'):
+    a.prepare_job(file,1,'flashforge',mapping,bed_leveling=False,start=False)
+   stock,suffix=a.prepare_job(file,1,'flashforge',mapping,bed_leveling=False,start=True)
+   self.assertEqual(suffix,'.gcode')
+   self.assertIn(b'M190 S60',stock)
+
+ def test_orca_project_suffix_is_written_once_for_each_firmware(self):
+  self.assertEqual(a.job_filename('Cupom teste.gcode.3mf','.gcode'), 'Cupom_teste.gcode')
+  self.assertEqual(a.job_filename('Cupom teste.gcode.3mf','.gcode.3mf'), 'Cupom_teste.gcode.3mf')
 
  def test_upload_201_and_print_false(self):
   from unittest.mock import patch

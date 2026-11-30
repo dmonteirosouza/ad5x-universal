@@ -4,7 +4,7 @@
 # name = "AD5X Universal"
 # description = "Named AD5X destinations and IFS mapping for Flashforge and Kiln OS."
 # author = "Danilo Monteiro"
-# version = "0.1.1"
+# version = "0.1.2"
 # type = "printer-connection"
 # ///
 """Local LAN agent. No cloud, firmware writes or automatic print on discovery.
@@ -16,6 +16,7 @@ allow a single slicing preset to produce firmware-specific start/end commands.
 """
 import base64
 import codecs
+import hashlib
 import http.client
 import io
 import json
@@ -36,7 +37,7 @@ except ImportError:  # Pure protocol tests do not need the embedded application.
     orca = None
 
 AGENT_ID = "ad5x_universal"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 CONFIG = pathlib.Path(__file__).with_name("printers.json")
 
 
@@ -156,23 +157,63 @@ def mapping_from_params(params, slots):
     return result
 
 
-def read_job(filename, plate_index):
+def read_source(filename):
     try:
-        data = pathlib.Path(filename).read_bytes()
+        return pathlib.Path(filename).read_bytes()
     except PermissionError as error:
         raise ValueError("Autorize a leitura dos arquivos temporários do OrcaSlicer para o plugin AD5X Universal e tente novamente") from error
+
+
+def plate_entry(plate_index):
+    return f"Metadata/plate_{max(1, int(plate_index))}.gcode"
+
+
+def decode_job(data, plate_index):
     if data.startswith(b"PK"):
         # Only ASCII plate paths are used. Decode other legacy names without
         # loading a codec that may try to write a bytecode cache on first use.
         with zipfile.ZipFile(io.BytesIO(data), metadata_encoding="latin-1") as z:
-            target = f"Metadata/plate_{max(1, int(plate_index))}.gcode"
+            target = plate_entry(plate_index)
             if target not in z.namelist():
                 raise ValueError("Placa fatiada não encontrada no 3MF; fatie novamente")
             data = z.read(target)
     return data.removeprefix(codecs.BOM_UTF8).decode("utf-8")
 
 
+def flashforge_archive(source, plate_index, gcode):
+    target = plate_entry(plate_index)
+    digest_file = target + ".md5"
+    digest = hashlib.md5(gcode, usedforsecurity=False).hexdigest().encode("ascii")
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(source), metadata_encoding="latin-1") as original:
+        plates = [entry for entry in original.namelist() if re.fullmatch(r"Metadata/plate_\d+\.gcode", entry)]
+        if plates != [target]:
+            raise ValueError("Na Flashforge, envie uma placa fatiada por vez para identificar a impressão correta.")
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as package:
+            for entry in original.infolist():
+                if entry.filename == target:
+                    data = gcode
+                elif entry.filename == digest_file:
+                    data = digest
+                else:
+                    data = original.read(entry)
+                package.writestr(entry, data)
+            if digest_file not in original.namelist():
+                package.writestr(digest_file, digest)
+    return output.getvalue()
+
+
 def adapt_gcode(text, firmware, mapping, *, bed_leveling=None):
+    assigned = {}
+    for item in mapping:
+        slot, tool = item["slotId"], item["toolId"]
+        if slot in assigned:
+            raise ValueError(
+                f"Slot A{slot} selecionado para os filamentos {assigned[slot] + 1} e {tool + 1}. "
+                "Escolha um slot por filamento. Para trocar bobina, prepare a pausa no OrcaSlicer "
+                "e reutilize o mesmo filamento lógico após a pausa."
+            )
+        assigned[slot] = tool
     tools = {m["toolId"]: m["slotId"] - 1 for m in mapping}
     neutral = bool(re.search(r"^AD5X_START\s", text, re.M))
     has_kiln = bool(re.search(r"^PRINT_START\s", text, re.M))
@@ -226,6 +267,23 @@ def adapt_gcode(text, firmware, mapping, *, bed_leveling=None):
     return result.encode()
 
 
+def prepare_job(filename, plate_index, firmware, mapping, *, bed_leveling, start):
+    source = read_source(filename)
+    gcode = adapt_gcode(decode_job(source, plate_index), firmware, mapping, bed_leveling=bed_leveling)
+    if firmware == "flashforge":
+        if source.startswith(b"PK"):
+            return flashforge_archive(source, plate_index, gcode), ".gcode.3mf"
+        if not start:
+            raise ValueError("Para salvar na Flashforge, abra o projeto no OrcaSlicer e fatie novamente para enviar o pacote 3MF.")
+    return gcode, ".gcode"
+
+
+def job_filename(project_name, extension):
+    stem = re.sub(r"(?:\.gcode)?\.3mf$|\.gcode$", "", project_name, flags=re.IGNORECASE)
+    name = re.sub(r"[^A-Za-z0-9_.-]", "_", stem)[:90].strip("._") or "AD5X"
+    return name + extension
+
+
 def multipart_upload(printer, filename, data, mappings, start, params, cancel=None):
     if cancel and cancel():
         raise ValueError("Envio cancelado")
@@ -261,7 +319,8 @@ def multipart_upload(printer, filename, data, mappings, start, params, cancel=No
         result = json.loads(response.read())
         if not 200 <= response.status < 300 or result.get("code", 0) != 0 or "error" in result:
             raise ValueError("Impressora recusou o arquivo")
-        if not start and result.get("print_started"):
+        job_result = result.get("result", result)
+        if not start and isinstance(job_result, dict) and (job_result.get("print_started") or job_result.get("print_queued")):
             raise ValueError("Resposta inesperada ao envio sem impressão")
         return result
     finally:
@@ -353,11 +412,12 @@ if orca:
                 if start and s["state"] not in ("IDLE", "FINISH"):
                     raise ValueError("A impressora selecionada não está livre")
                 mappings = mapping_from_params(params, s["slots"])
-                job = read_job(params.filename, params.plate_index)
-                data = adapt_gcode(job, p["firmware"], mappings, bed_leveling=params.task_bed_leveling)
-                name = re.sub(r"[^A-Za-z0-9_.-]", "_", params.project_name)[:90].strip("._") or "AD5X"
+                data, extension = prepare_job(
+                    params.filename, params.plate_index, p["firmware"], mappings,
+                    bed_leveling=params.task_bed_leveling, start=start,
+                )
                 if update_fn: update_fn(1, 0, "Enviando para " + p["name"])
-                multipart_upload(p, name + ".gcode", data, mappings, start, params, cancel_fn)
+                multipart_upload(p, job_filename(params.project_name, extension), data, mappings, start, params, cancel_fn)
                 if update_fn: update_fn(6, 100, "Enviado para " + p["name"])
                 return 0
             except Exception as e:
