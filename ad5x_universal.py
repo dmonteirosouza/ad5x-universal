@@ -5,7 +5,7 @@
 # name = "AD5X Universal"
 # description = "AD5X discovery, IFS printing and the Brasa monitoring tab."
 # author = "Danilo Monteiro"
-# version = "0.2.0"
+# version = "0.2.1"
 # type = "printer-connection"
 # ///
 """Local LAN agent. No cloud, firmware writes or automatic print on discovery.
@@ -55,7 +55,7 @@ finally:
     sys.dont_write_bytecode = previous_cache_setting
 
 AGENT_ID = "ad5x_universal"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 CONFIG = pathlib.Path(__file__).with_name("printers.json")
 PANEL = pathlib.Path(__file__).with_name("brasa.html")
 BRASA_SERVICE = "_brasa-ad5x._tcp.local."
@@ -138,6 +138,16 @@ def device_id(printer):
     return printer.get("discovery_id") or printer["host"]
 
 
+def status_request(message):
+    try:
+        payload = json.loads(message)
+        return isinstance(payload, dict) and (
+            "info" in payload or payload.get("pushing", {}).get("command") in ("pushall", "start", "stop")
+        )
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
 def verify_ad5x(info):
     """An mDNS announcement is a candidate, not a compatible print destination."""
     if info.port != 80 or info.properties.get(b"model") != b"AD5X":
@@ -204,16 +214,19 @@ class PrinterDirectory:
             self.panel_until = time.monotonic() + 12
             self.ensure_worker()
             printers = []
+            selected = None
             for printer in self.targets():
                 ident = device_id(printer)
                 measured = self.readings.get(ident)
                 reading = measured[1] if measured and time.monotonic() - measured[0] < 15 else None
+                if self.agent and self.agent.selected in (ident, printer["host"]):
+                    selected = ident
                 # Send only the public name, endpoint and status to the page.
                 printers.append({"id": ident, "name": printer["name"], "firmware": printer["firmware"],
                                  "web": "http://" + printer["host"] if printer["firmware"] == "moonraker" else None,
                                  "seen": measured is not None, "reading": reading})
             return {"type": "printers", "printers": printers, "discovery": self.discovery_available,
-                    "selected": self.agent.selected if self.agent else None}
+                    "selected": selected}
 
     def update_discovery(self, events, resolver):
         for service, present in events.items():
@@ -556,15 +569,17 @@ if orca:
         def _target(self, dev):
             return directory.target(dev)
         def announce(self, p):
-            self._emit("ssdp", json.dumps({"dev_id": device_id(p), "dev_name": p["name"],
+            # Orca keys a preset's existing LAN binding by the host address.
+            # Keep the Bonjour UUID for the directory and Brasa dashboard.
+            self._emit("ssdp", json.dumps({"dev_id": p["host"], "dev_name": p["name"],
                        "dev_ip": p["host"], "dev_type": "Flashforge-AD5X", "dev_signal": "",
                        "connect_type": "lan", "bind_state": "free"}))
         def report(self, printer, reading):
-            ident = device_id(printer)
+            ident = printer["host"]
             if reading is None:
                 self._emit("local_connect", 2, ident, "AD5X indisponível")
                 return
-            if self.selected in (ident, printer["host"]):
+            if self.selected == ident:
                 self._emit("local_connect", 0, ident, "")
             self._emit("local_message", ident, json.dumps(status_payload(reading)))
         def start_discovery(self, start, sending):
@@ -577,23 +592,30 @@ if orca:
         def get_user_selected_machine(self): return self.selected
         def set_user_selected_machine(self, dev_id): self.selected = dev_id; return 0
         def connect_printer(self, params):
-            self.selected = device_id(self._target(params.dev_id))
+            try:
+                self.selected = self._target(params.dev_id)["host"]
+            except ValueError:
+                # Orca can select its saved host before Bonjour has resolved it.
+                self.selected = params.dev_id
+                self.start_discovery(True, False)
+                return -1
             self.start_discovery(True, False)
             return 0
         def disconnect_printer(self): directory.attach(self, False); self.selected = ""; return 0
         def get_filament_sync_mode(self): return pa.FilamentSyncMode.Subscription
         def fetch_filament_info(self, dev_id, sync_mode=None):
             with directory.lock:
-                measurement = directory.readings.get(dev_id)
+                try:
+                    ident = device_id(self._target(dev_id))
+                except ValueError:
+                    return False
+                measurement = directory.readings.get(ident)
                 return bool(measurement and measurement[1] and time.monotonic() - measurement[0] < 15)
         def send_message(self, *args): return -7010
         def send_message_to_printer(self, dev_id, json_str, qos, flag):
-            # Status/version requests are served by polling; no motion or heater commands.
-            try:
-                j = json.loads(json_str)
-                if "info" in j or j.get("pushing", {}).get("command") == "pushall": return 0
-            except Exception: pass
-            return -7010
+            # Orca starts and stops a status subscription with the pushing
+            # envelope. The worker already polls, so just acknowledge it.
+            return 0 if status_request(json_str) else -7010
         def _job(self, params, start, update_fn, cancel_fn):
             try:
                 p = self._target(params.dev_id or params.dev_ip)
@@ -620,7 +642,7 @@ if orca:
         def start_sdcard_print(self, *args): return -7010
         def bind_detect(self, dev_ip, sec_link, detect):
             p = self._target(dev_ip); snapshot(p)
-            detect.dev_id = device_id(p); detect.dev_name = p["name"]; detect.model_id = "Flashforge-AD5X"; detect.connect_type = "lan"; detect.bind_state = "free"
+            detect.dev_id = p["host"]; detect.dev_name = p["name"]; detect.model_id = "Flashforge-AD5X"; detect.connect_type = "lan"; detect.bind_state = "free"
             return 0
         def check_cert(self): return 0
         def ping_bind(self, ping_code): return 0

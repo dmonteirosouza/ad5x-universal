@@ -1,4 +1,6 @@
 import json
+import importlib.util
+import sys
 import types
 import unittest
 from unittest.mock import patch
@@ -7,6 +9,14 @@ import ad5x_universal as agent
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_status_subscription_is_distinct_from_printer_control(self):
+        for command in ("start", "stop", "pushall"):
+            self.assertTrue(agent.status_request(json.dumps({"pushing": {"command": command}})))
+        self.assertTrue(agent.status_request('{"info":{"command":"get_version"}}'))
+        self.assertFalse(agent.status_request('{"print":{"command":"stop"}}'))
+        self.assertFalse(agent.status_request('{"print":{"command":"gcode_line"}}'))
+        self.assertFalse(agent.status_request('[]'))
+
     def service(self, **properties):
         values = {"uuid": "153dc66a-c8f4-479d-be19-b4ece9506ffe",
                   "name": "AD5X 2", "model": "AD5X"}
@@ -53,3 +63,29 @@ class DiscoveryTests(unittest.TestCase):
         self.assertNotIn("private-serial", exported)
         directory.update_discovery({"test": False}, lambda _: self.fail("Removed services need no lookup"))
         self.assertFalse(directory.discovered)
+
+    def test_orca_device_messages_use_the_saved_host_binding(self):
+        orca = types.ModuleType("orca")
+        orca.printer_agent = types.SimpleNamespace(PrinterAgentBase=object)
+        orca.plugin = lambda cls: cls
+        orca.base = object
+        spec = importlib.util.spec_from_file_location("native_agent_for_test", agent.__file__)
+        native = importlib.util.module_from_spec(spec)
+        with patch.dict(sys.modules, {"orca": orca}):
+            spec.loader.exec_module(native)
+        native.directory = native.PrinterDirectory([])
+        printer = {"name": "AD5X 2", "host": "192.0.2.20", "firmware": "moonraker",
+                   "discovery_id": "brasa-153dc66a-c8f4-479d-be19-b4ece9506ffe"}
+        native.directory.discovered["service"] = printer
+        native.directory.readings[printer["discovery_id"]] = (native.time.monotonic(), {"state": "IDLE"})
+        connection = native.AD5XAgent()
+        announced, reports = [], []
+        connection.set_on_ssdp_msg_fn(lambda data: announced.append(json.loads(data)))
+        connection.set_on_local_message_fn(lambda host, data: reports.append(host))
+        with patch.object(native.directory, "ensure_worker"), patch.object(native, "status_payload", return_value={}):
+            self.assertEqual(connection.connect_printer(types.SimpleNamespace(dev_id=printer["host"])), 0)
+            connection.report(printer, {"state": "IDLE"})
+            self.assertTrue(connection.fetch_filament_info(printer["host"]))
+            self.assertEqual(native.directory.panel_state()["selected"], printer["discovery_id"])
+        self.assertEqual(announced[0]["dev_id"], printer["host"])
+        self.assertEqual(reports, [printer["host"]])
