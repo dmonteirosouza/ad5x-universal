@@ -198,5 +198,22 @@ class AgentTests(unittest.TestCase):
   self.assertEqual([(s['loaded'],s['material']) for s in live['slots']],
                    [(True,'PLA'),(True,'PETG'),(False,''),(False,'')])
   self.assertEqual(live['current'],1)
+  self.assertIsNone(live['part_fan'])
+  self.assertIsNone(live['elapsed_seconds'])
+  self.assertIsNone(live['current_layer'])
+
+ def test_moonraker_job_details_include_zero_fan_speed(self):
+  from unittest.mock import patch
+  status={
+   'print_stats':{'state':'complete','filename':'test.gcode','total_duration':585.4,
+                  'info':{'current_layer':5,'total_layer':5}},
+   'extruder':{'temperature':39,'target':0},'heater_bed':{'temperature':43,'target':0},
+   'virtual_sdcard':{'progress':1},'fan_generic fanM106':{'speed':0.0},
+  }
+  with patch.object(a,'request_json',return_value={'result':{'status':status}}) as request:
+   live=a.snapshot({'firmware':'moonraker'})
+  self.assertIn('fan_generic%20fanM106=speed',request.call_args.args[1])
+  self.assertEqual((live['elapsed_seconds'],live['current_layer'],live['total_layers'],live['part_fan']),
+                   (585.4,5,5,0))
 
 if __name__=='__main__':unittest.main()

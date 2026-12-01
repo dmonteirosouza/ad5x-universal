@@ -5,7 +5,7 @@
 # name = "AD5X Universal"
 # description = "AD5X discovery, IFS printing and the Brasa monitoring tab."
 # author = "Danilo Monteiro"
-# version = "0.2.1"
+# version = "0.2.2"
 # type = "printer-connection"
 # ///
 """Local LAN agent. No cloud, firmware writes or automatic print on discovery.
@@ -55,7 +55,7 @@ finally:
     sys.dont_write_bytecode = previous_cache_setting
 
 AGENT_ID = "ad5x_universal"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 CONFIG = pathlib.Path(__file__).with_name("printers.json")
 PANEL = pathlib.Path(__file__).with_name("brasa.html")
 BRASA_SERVICE = "_brasa-ad5x._tcp.local."
@@ -109,7 +109,12 @@ def snapshot(printer, *, timeout=5):
                 "bed": d["platTemp"], "bed_target": d["platTargetTemp"],
                 "progress": 100 * d["printProgress"], "filename": d["printFileName"],
                 "current": int(d.get("matlStationInfo", {}).get("currentSlot", 0)) - 1}
-    d = request_json(printer, "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&webhooks&ifs&ifs_materials", timeout=timeout)["result"]["status"]
+    d = request_json(
+        printer,
+        "/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed"
+        "&webhooks&ifs&ifs_materials&fan_generic%20fanM106=speed",
+        timeout=timeout,
+    )["result"]["status"]
     ifs = d.get("ifs", {})
     present = set(ifs.get("loaded_channels") or ()) if ifs.get("connected") else set()
     materials = d.get("ifs_materials", {}).get("slots", {})
@@ -120,10 +125,15 @@ def snapshot(printer, *, timeout=5):
                       "material": material.get("type") or "",
                       "color": rgb(material.get("color")), "filament_id": material.get("filament_id") or ""})
     ps, e, b = d["print_stats"], d["extruder"], d["heater_bed"]
+    layers = ps.get("info") or {}
+    part_fan = d.get("fan_generic fanM106", {}).get("speed")
     return {"slots": slots, "state": "FAILED" if d.get("webhooks", {}).get("state", "ready") != "ready" else {"printing": "RUNNING", "paused": "PAUSE", "complete": "FINISH", "standby": "IDLE", "error": "FAILED"}.get(ps["state"], "UNKNOWN"),
             "version": "Brasa / Kiln OS", "nozzle": e["temperature"], "nozzle_target": e["target"],
             "bed": b["temperature"], "bed_target": b["target"],
             "progress": d["virtual_sdcard"]["progress"] * 100, "filename": ps["filename"],
+            "elapsed_seconds": ps.get("total_duration"),
+            "current_layer": layers.get("current_layer"), "total_layers": layers.get("total_layer"),
+            "part_fan": round(part_fan * 100) if type(part_fan) in (int, float) and 0 <= part_fan <= 1 else None,
             "current": (ifs.get("channel") or 0) - 1 if ifs.get("connected") else -1}
 
 

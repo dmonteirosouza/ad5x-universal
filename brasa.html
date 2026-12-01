@@ -17,7 +17,6 @@
       --accent-soft: #d7eeeb;
       --ok: #206547;
       --warning: #9a4f13;
-      --brand: #a74817;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -31,7 +30,6 @@
         --accent-soft: #1c383d;
         --ok: #8bddb4;
         --warning: #f7ac79;
-        --brand: #f8a56d;
       }
     }
     * { box-sizing: border-box; }
@@ -54,12 +52,15 @@
     h2 { font-size: 18px; letter-spacing: -.02em; }
     .wordmark { display: flex; align-items: center; gap: 11px; }
     .mark {
-      width: 30px;
-      height: 30px;
-      border-radius: 64% 36% 61% 39%;
-      background: var(--brand);
-      transform: rotate(-35deg);
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #71381e;
     }
+    .mark img { display: block; width: 25px; height: 25px; }
     .language, .connection { display: inline-flex; align-items: center; gap: 8px; }
     .language button { min-width: 41px; }
     .language [aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
@@ -117,6 +118,9 @@
     .pill { color: var(--accent); background: var(--accent-soft); padding: 4px 8px; border-radius: 6px; font-size: 13px; }
     .progress { height: 8px; border-radius: 9px; background: var(--accent-soft); overflow: hidden; margin: 9px 0 4px; }
     .bar { width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
+    .job-details { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 15px 0 0; font-size: 13px; }
+    .job-details dt { color: var(--muted); }
+    .job-details dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
     .slots { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 16px; gap: 9px; }
     .slot { border: 1px solid var(--line); background: var(--subtle); border-radius: 10px; padding: 10px; min-width: 0; }
     .slot.active { border-color: var(--accent); background: var(--accent-soft); }
@@ -136,7 +140,10 @@
 <body>
 <main>
   <header>
-    <div class="wordmark"><span class="mark" aria-hidden="true"></span><h1>Brasa</h1></div>
+    <div class="wordmark">
+      <span class="mark" aria-hidden="true"><img src="data:image/png;base64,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" alt=""></span>
+      <h1>Brasa</h1>
+    </div>
     <div class="language" aria-label="Idioma / Language">
       <button type="button" data-language="pt" aria-pressed="true">PT</button>
       <button type="button" data-language="en" aria-pressed="false">EN</button>
@@ -173,6 +180,11 @@
         <h3 id="job-name" class="job-name"></h3>
         <div class="job-footer"><strong id="percent" class="percent">—</strong></div>
         <div id="progress" class="progress" role="progressbar"><div id="bar" class="bar"></div></div>
+        <dl id="job-details" class="job-details" hidden>
+          <div id="elapsed-detail" hidden><dt data-text="elapsed"></dt><dd id="elapsed"></dd></div>
+          <div id="layers-detail" hidden><dt data-text="layers"></dt><dd id="layers"></dd></div>
+          <div id="part-fan-detail" hidden><dt data-text="partFan"></dt><dd id="part-fan"></dd></div>
+        </dl>
       </article>
       <article class="card">
         <div class="heading"><h2 data-text="ifs"></h2><span id="ifs-count" class="muted"></span></div>
@@ -192,6 +204,7 @@
       noPrinter: "Nenhuma impressora cadastrada", printerHelp: "Confira a instalação do AD5X Universal e a conexão de rede.",
       fluidd: "Abrir Fluidd ↗", back: "Voltar ao painel", nozzle: "Bico", bed: "Mesa",
       goal: "Meta", print: "Impressão", ifs: "Filamentos IFS", noJob: "Sem impressão atual",
+      elapsed: "Tempo decorrido", layers: "Camada", partFan: "Ventoinha da peça",
       active: "No cabeçote", loaded: "Disponível", empty: "Vazio", undefined: "Sem tipo",
       IDLE: "Pronta", RUNNING: "Imprimindo", PAUSE: "Pausada", FINISH: "Concluída",
       PREPARE: "Preparando", FAILED: "Interrompida", UNKNOWN: "Aguardando"
@@ -203,12 +216,14 @@
       noPrinter: "No configured printers", printerHelp: "Check your AD5X Universal installation and network connection.",
       fluidd: "Open Fluidd ↗", back: "Back to dashboard", nozzle: "Nozzle", bed: "Bed",
       goal: "Target", print: "Print", ifs: "IFS filaments", noJob: "No current print",
+      elapsed: "Elapsed", layers: "Layer", partFan: "Part fan",
       active: "In toolhead", loaded: "Available", empty: "Empty", undefined: "No type",
       IDLE: "Ready", RUNNING: "Printing", PAUSE: "Paused", FINISH: "Complete",
       PREPARE: "Preparing", FAILED: "Interrupted", UNKNOWN: "Waiting"
     }
   };
   const get = id => document.getElementById(id);
+  const printerOrder = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
   let language = "pt";
   let printers = [];
   let selectedId = null;
@@ -218,6 +233,29 @@
   try { language = localStorage.getItem("brasa.language") === "en" ? "en" : "pt"; } catch (_) {}
   const t = key => messages[language][key];
   const temperature = n => Number.isFinite(n) ? n.toLocaleString(language, { maximumFractionDigits: 1 }) + " °C" : "—";
+  function duration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return null;
+    const elapsed = Math.floor(seconds);
+    const hours = Math.floor(elapsed / 3600);
+    const minutes = Math.floor(elapsed / 60) % 60;
+    return hours ? hours + " h " + minutes + " min" : minutes + " min " + (elapsed % 60) + " s";
+  }
+  function renderJobDetails(state) {
+    const layer = state?.current_layer;
+    const total = state?.total_layers;
+    const fan = state?.part_fan;
+    const values = {
+      elapsed: duration(state?.elapsed_seconds),
+      layers: Number.isInteger(layer) && layer >= 0 && Number.isInteger(total) && total > 0
+        ? layer + "/" + total : null,
+      "part-fan": Number.isFinite(fan) ? fan + "%" : null
+    };
+    for (const [id, value] of Object.entries(values)) {
+      get(id + "-detail").hidden = value === null;
+      get(id).textContent = value ?? "";
+    }
+    get("job-details").hidden = !state?.filename || Object.values(values).every(value => value === null);
+  }
   function slotCard(slot, i, current) {
     const card = document.createElement("div");
     const loaded = Boolean(slot?.loaded);
@@ -288,6 +326,7 @@
     get("progress").setAttribute("aria-label", t("print"));
     if (progress === null) get("progress").removeAttribute("aria-valuenow");
     else get("progress").setAttribute("aria-valuenow", progress);
+    renderJobDetails(state);
     const slots = state?.slots || [];
     get("ifs-count").textContent = state ? slots.filter(slot => slot.loaded).length + " / 4" : "";
     get("slots").replaceChildren(...[0, 1, 2, 3].map(i =>
@@ -319,7 +358,7 @@
     window.orca.onMessage(data => {
       if (data?.type !== "printers") return;
       pending = false;
-      printers = data.printers;
+      printers = [...data.printers].sort((a, b) => printerOrder.compare(a.name, b.name));
       discovery = data.discovery;
       if (!printers.some(item => item.id === selectedId)) {
         selectedId = printers.find(item => item.id === data.selected)?.id ||

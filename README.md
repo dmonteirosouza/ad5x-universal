@@ -14,7 +14,7 @@ Escolha qual **Flashforge Adventurer 5X** vai imprimir no OrcaSlicer e em quais 
 
 ## Ver as impressoras e enviar uma impressão
 
-A aba **Brasa** mostra as temperaturas, o progresso e os quatro slots do IFS. Quando uma AD5X com anúncio de descoberta do Brasa estiver na mesma rede do Orca, ela aparece por nome nessa aba e no seletor de envio. Em uma máquina com Brasa, **Abrir Fluidd** dá acesso ao painel web.
+A aba **Brasa** lista as impressoras por nome e mostra as temperaturas, o progresso e os quatro slots do IFS. Nas impressoras com Brasa OS, também mostra tempo decorrido, camada e ventilação da peça quando esses dados estão disponíveis. Se a descoberta estiver ativa e a impressora estiver na mesma rede, ela aparece com seu nome na aba e no seletor de envio. O botão **Abrir Fluidd** dá acesso ao painel web completo.
 
 Na primeira ativação, o Orca pode pedir acesso de rede para a descoberta e para o endereço da impressora.
 

@@ -14,7 +14,7 @@ Choose which **Flashforge Adventurer 5X** will print in OrcaSlicer, then pick th
 
 ## View printers and send a print
 
-The **Brasa** tab shows temperatures, print progress, and all four IFS slots. An AD5X running Brasa with discovery enabled appears by name in this tab and in the print dialog when it is on the same local network. On a Brasa printer, **Open Fluidd** opens its web dashboard.
+The **Brasa** tab lists printers by name and shows temperatures, progress, and all four IFS slots. For printers running Brasa OS, it also shows elapsed time, layer and part fan speed when available. With discovery enabled, a printer on the same local network appears by name in the tab and print dialog. **Open Fluidd** opens the full web dashboard.
 
 The first time you enable the plugin, OrcaSlicer may ask for network access for discovery and for the printer address.
 
