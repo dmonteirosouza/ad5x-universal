@@ -4,12 +4,16 @@
 
 ## Add your printers
 
-Brasa printers with discovery enabled appear automatically on the local network. To add a printer manually, open `printers.json` as plain text and keep the quotes and commas from the example. Enter the name and IP address shown on its screen.
+Brasa printers with discovery enabled appear automatically on the local network. To add a printer manually, enable the plugin, open the **Brasa** tab, and choose **Help → Show Configuration Folder** in OrcaSlicer. Copy [`printers.example.json`](../printers.example.json) to `orca_plugins/.ad5x-universal/printers.json` inside that folder. If `printers.json` already exists, edit your printer list. [How to open the configuration folder](https://github.com/OrcaSlicer/OrcaSlicer/wiki/how_to_create_profiles)
+
+Open `printers.json` as plain text, keep the quotes and commas, and enter the name and IP address shown on the printer's screen.
 
 - **Stock Flashforge firmware.** Enter `flashforge` in the `firmware` field, then enter your serial number and LAN access code.
 - **Brasa OS or Kiln OS.** Enter `moonraker` in the `firmware` field. The example for this printer has only a name, type, and address.
 
 Keep `printers.json` on your computer because it may contain LAN access codes.
+
+After editing, disable and re-enable the plugin in **File → Plugins** to load the new addresses. This folder keeps your printer list when you install a new version. **Show Configuration Folder** also opens the active data folder for portable and Flatpak installations.
 
 ## Set up the profile
 

@@ -4,12 +4,16 @@
 
 ## Cadastre as impressoras
 
-O Brasa com descoberta ativa aparece automaticamente na mesma rede local. Para cadastrar uma impressora manualmente, abra `printers.json` como texto puro e mantenha as aspas e vírgulas do exemplo. Troque o nome e o endereço IP pelos que aparecem no painel da máquina.
+O Brasa com descoberta ativa aparece automaticamente na mesma rede local. Para cadastrar uma impressora manualmente, ative o plugin, abra a aba **Brasa** e vá a **Ajuda → Mostrar pasta de configuração** no OrcaSlicer. Copie [`printers.example.json`](../printers.example.json) para `orca_plugins/.ad5x-universal/printers.json` dentro dessa pasta. Se `printers.json` já existir, edite o seu cadastro. [Como abrir a pasta de configuração](https://github.com/OrcaSlicer/OrcaSlicer/wiki/how_to_create_profiles)
+
+Abra `printers.json` como texto puro, mantenha as aspas e vírgulas e troque o nome e o endereço IP pelos que aparecem no painel da máquina.
 
 - **Firmware original da Flashforge.** Use `flashforge` no campo `firmware` e preencha o número de série e o código de acesso LAN.
 - **Brasa OS ou Kiln OS.** Use `moonraker` no campo `firmware`. O exemplo dessa impressora tem apenas nome, tipo e endereço.
 
 Guarde `printers.json` no computador, pois ele pode conter códigos de acesso.
+
+Depois de editar, desative e reative o plugin em **Arquivo → Plugins** para carregar os endereços novos. O cadastro fica nessa pasta quando você instala uma nova versão. A opção **Mostrar pasta de configuração** também abre o local correto em instalações portáteis ou Flatpak.
 
 ## Configure o perfil
 

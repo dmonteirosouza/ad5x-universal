@@ -1,4 +1,6 @@
 printers.json
+print-timelines.json
+print-timelines.tmp
 .install_state.json
 __pycache__/
 *.pyc

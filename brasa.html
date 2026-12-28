@@ -13,10 +13,12 @@
       --text: #1a2b34;
       --muted: #475c66;
       --line: #cddadd;
+      --control-line: #70868f;
       --accent: #08706b;
       --accent-soft: #d7eeeb;
       --ok: #206547;
       --warning: #9a4f13;
+      --danger: #ac322f;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -26,30 +28,33 @@
         --text: #ecf2f3;
         --muted: #a8bcc3;
         --line: #354951;
+        --control-line: #718b94;
         --accent: #75d9d0;
         --accent-soft: #1c383d;
         --ok: #8bddb4;
         --warning: #f7ac79;
+        --danger: #ffaaa3;
       }
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       background: var(--surface);
       color: var(--text);
       font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    main { max-width: 1200px; margin: auto; padding: clamp(16px,4vw,40px); }
-    header, .toolbar, .heading, .metric-top, .job-footer {
+    main { max-width: 1120px; margin: auto; padding: clamp(14px,3vw,28px); }
+    header, .toolbar, .heading, .job-footer {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
     }
-    header { padding-bottom: 20px; margin-bottom: 19px; border-bottom: 1px solid var(--line); }
+    header { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
     h1, h2, h3, p { margin: 0; }
-    h1 { font-size: 28px; letter-spacing: -.04em; }
-    h2 { font-size: 18px; letter-spacing: -.02em; }
+    h1 { font-size: 25px; letter-spacing: -.04em; }
+    h2 { font-size: 16px; letter-spacing: -.02em; }
     .wordmark { display: flex; align-items: center; gap: 11px; }
     .mark {
       display: grid;
@@ -61,21 +66,45 @@
       background: #71381e;
     }
     .mark img { display: block; width: 25px; height: 25px; }
+    .icon {
+      width: 1.2em;
+      height: 1.2em;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .icon-text { display: inline-flex; align-items: center; gap: 7px; }
+    .section-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .section-title > .icon {
+      width: 28px;
+      height: 28px;
+      padding: 5px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 7px;
+    }
     .language, .connection { display: inline-flex; align-items: center; gap: 8px; }
-    .language button { min-width: 41px; }
+    .language button { min-width: 44px; }
     .language [aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
     button, select {
       color: var(--text);
       background: var(--card);
-      border: 1px solid var(--line);
+      border: 1px solid var(--control-line);
       border-radius: 9px;
       font: inherit;
+      min-height: 44px;
     }
     button { padding: 8px 12px; cursor: pointer; }
     button:hover:not(:disabled) { border-color: var(--accent); }
-    button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .picker { display: grid; gap: 5px; width: min(360px,100%); }
+    button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-visible,
+    .video-actions a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .picker { width: min(240px,100%); }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .select-wrap { position: relative; }
+    .select-wrap > .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--accent); pointer-events: none; }
     .select-wrap::after {
       content: "";
       position: absolute;
@@ -88,56 +117,196 @@
       transform: rotate(45deg);
       pointer-events: none;
     }
-    select { appearance: none; width: 100%; min-height: 42px; padding: 8px 32px 8px 12px; }
-    label, .muted, .metric-top, .slot-id, .slot-status { color: var(--muted); }
-    .toolbar { margin-bottom: 22px; align-items: end; }
-    .toolbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select { appearance: none; width: 100%; padding: 7px 30px 7px 36px; }
+    label, .muted, .slot-id { color: var(--muted); }
+    .toolbar { flex: 1; justify-content: flex-end; gap: 12px; }
+    .printer-status { min-width: 0; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
-    .connection { color: var(--muted); }
+    .connection { color: var(--muted); font-size: 13px; white-space: nowrap; }
     .connection[data-status="ok"] { color: var(--ok); }
     .connection[data-status="offline"] { color: var(--warning); }
-    .metrics, .layout, .slots { display: grid; gap: 14px; }
-    .metrics, .layout { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .layout { margin-top: 14px; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); }
+    .firmware-version { margin: 2px 0 0 16px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .tabs { display: flex; gap: 3px; align-items: center; width: fit-content; margin-bottom: 12px; padding: 3px; border: 1px solid var(--line); border-radius: 11px; background: var(--subtle); }
+    .tabs button { border-color: transparent; background: transparent; padding: 6px 12px; }
+    .tabs .icon { color: var(--accent); }
+    .tabs [aria-selected="true"] { color: var(--accent); background: var(--card); border-color: var(--line); font-weight: 650; }
+    .layout, .slots { display: grid; gap: 12px; }
+    .layout { grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); grid-template-areas: "job camera" "stages stages"; align-items: start; }
+    .layout:has(#camera-card[hidden]) { grid-template-columns: minmax(0,1fr); grid-template-areas: "job" "stages"; }
+    .job-card { grid-area: job; }
+    .camera-card { grid-area: camera; }
+    .stages-card { grid-area: stages; }
     .card {
       min-width: 0;
-      padding: clamp(14px,2.3vw,24px);
+      padding: clamp(12px,2vw,18px);
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 15px;
     }
-    .metric strong, .percent {
-      font-size: clamp(25px,4.4vw,42px);
+    .updates { margin-bottom: 12px; padding: 0 12px; font-size: 13px; }
+    .updates summary { min-height: 44px; padding: 12px 0; line-height: 20px; cursor: pointer; color: var(--muted); }
+    .updates summary .icon { margin: 0 6px; color: var(--accent); vertical-align: -.2em; }
+    .updates[data-available="true"] { border-color: var(--accent); }
+    .updates[data-available="true"] summary { color: var(--accent); font-weight: 650; }
+    .update-body { display: grid; gap: 9px; padding-bottom: 12px; }
+    .update-body button { justify-self: start; }
+    .update-body input {
+      width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; font: inherit;
+      color: var(--text); background: var(--subtle); border: 1px solid var(--control-line); border-radius: 9px;
+    }
+    .percent {
+      font-size: clamp(23px,3.5vw,32px);
       line-height: 1.12;
       font-variant-numeric: tabular-nums;
       letter-spacing: -.04em;
     }
-    .metric strong { display: block; margin-top: 7px; }
-    .goal, .muted, .slot-status, .slot-id { font-size: 13px; }
-    .job-name { font-size: clamp(18px,2.2vw,25px); margin: 15px 0 19px; overflow-wrap: anywhere; }
+    .muted, .slot-id { font-size: 13px; }
+    .job-name { font-size: clamp(16px,2vw,20px); margin: 10px 0 12px; overflow-wrap: anywhere; }
     .pill { color: var(--accent); background: var(--accent-soft); padding: 4px 8px; border-radius: 6px; font-size: 13px; }
-    .progress { height: 8px; border-radius: 9px; background: var(--accent-soft); overflow: hidden; margin: 9px 0 4px; }
+    .pill[data-state="CANCELLED"], .pill[data-state="PAUSE"] { color: var(--warning); background: var(--subtle); }
+    .pill[data-state="FAILED"] { color: var(--danger); background: var(--subtle); }
+    .progress { flex: 1; height: 7px; border-radius: 9px; background: var(--accent-soft); overflow: hidden; }
     .bar { width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
-    .job-details { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 15px 0 0; font-size: 13px; }
-    .job-details dt { color: var(--muted); }
-    .job-details dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-    .slots { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 16px; gap: 9px; }
-    .slot { border: 1px solid var(--line); background: var(--subtle); border-radius: 10px; padding: 10px; min-width: 0; }
+    .job-details, .readings { margin: 12px 0 0; font-size: 13px; }
+    .job-details { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+    .readings { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 9px; }
+    .job-details dt, .readings dt { color: var(--muted); }
+    .job-details dt .icon, .readings dt .icon, .ifs-inline .icon { color: var(--accent); }
+    .job-details dd, .readings dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .readings dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
+    .readings dd span { white-space: nowrap; }
+    .goal { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; }
+    .ifs-inline { margin-top: 11px; }
+    .ifs-inline h3 { font-size: 13px; font-weight: 650; }
+    .slots { grid-template-columns: repeat(4,minmax(0,1fr)); margin-top: 9px; gap: 8px; }
+    .slot { border: 1px solid var(--line); background: var(--subtle); border-radius: 8px; padding: 5px 7px; min-width: 0; }
     .slot.active { border-color: var(--accent); background: var(--accent-soft); }
     .slot.empty { border-style: dashed; background: transparent; }
-    .slot-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); }
-    .slot-material { font-weight: 650; overflow-wrap: anywhere; }
+    .slot-top { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+    .swatch { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
+    .slot-material { font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
     .discovery-note { margin-top: 14px; }
-    .fluidd { width: 100%; min-height: 570px; min-height: calc(100vh - 175px); border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+    .camera-control { display: inline-flex; align-items: center; min-height: 44px; gap: 8px; font-size: 13px; flex-shrink: 0; cursor: pointer; }
+    .camera-control input {
+      appearance: none;
+      position: relative;
+      width: 34px;
+      height: 20px;
+      margin: 0;
+      border-radius: 20px;
+      background: var(--subtle);
+      border: 1px solid var(--muted);
+      cursor: pointer;
+    }
+    .camera-control input::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .camera-control input:checked { background: var(--accent); border-color: var(--accent); }
+    .camera-control input:checked::after { left: 17px; background: var(--card); }
+    .camera-viewport {
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+      margin-top: 10px;
+      border-radius: 11px;
+      aspect-ratio: 16/9;
+      background: var(--subtle);
+      border: 1px solid var(--line);
+    }
+    .camera-viewport[data-live="true"] { background: #122128; }
+    .camera-viewport img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+    .camera-viewport p { padding: 16px; text-align: center; }
+    .camera-viewport p > .icon {
+      display: block;
+      width: 26px;
+      height: 26px;
+      margin: 0 auto 8px;
+      color: var(--accent);
+    }
+    .recordings-body { display: grid; grid-template-columns: minmax(230px,.9fr) minmax(0,1.3fr); gap: 14px; align-items: start; }
+    .recordings video { display: block; width: 100%; aspect-ratio: 16/9; max-height: 52vh; border-radius: 9px; background: #122128; }
+    .gallery, .stages { display: grid; gap: 9px; padding: 0; margin: 0; list-style: none; }
+    .gallery { grid-template-columns: repeat(2,minmax(0,1fr)); max-height: min(460px,58vh); overflow-y: auto; padding: 2px; }
+    .gallery button { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; padding: 8px; text-align: left; width: 100%; background: var(--subtle); }
+    .gallery button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .gallery img, .video-placeholder { display: block; aspect-ratio: 16/9; width: 100%; object-fit: cover; border-radius: 6px; background: var(--surface); }
+    .video-placeholder { display: grid; place-items: center; color: var(--accent); font-size: 23px; }
+    .gallery-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .video-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .video-actions a {
+      border: 1px solid var(--control-line);
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      min-height: 44px;
+      padding: 8px 12px;
+      text-decoration: none;
+    }
+    .video-actions a:hover { border-color: var(--accent); }
+    .video-actions button:disabled { opacity: .6; cursor: default; }
+    .video-list-status { padding: 12px 0; }
+    .video-list-status .icon { color: var(--accent); }
+    .danger { color: var(--danger); }
+    .video-status { margin-top: 8px; }
+    .stages { gap: 3px; margin-top: 10px; }
+    .stage { display: grid; grid-template-columns: 12px minmax(0,1fr) auto; align-items: center; gap: 7px; min-width: 0; padding: 4px 6px; border-radius: 6px; color: var(--muted); }
+    .stage[data-state="running"] { color: var(--accent); background: var(--accent-soft); }
+    .stage[data-state="done"] { color: var(--ok); }
+    .stage[data-state="stopped"], .stage[data-state="paused"] { color: var(--warning); background: var(--subtle); }
+    .stage[data-state="failed"] { color: var(--danger); background: var(--subtle); }
+    .stage .marker { width: 9px; height: 9px; border: 1px solid currentColor; border-radius: 50%; flex: none; }
+    .stage:is([data-state="running"],[data-state="paused"],[data-state="stopped"],[data-state="failed"]) .marker { background: currentColor; }
+    .stage[data-state="done"] .marker { border: 0; border-right: 2px solid; border-bottom: 2px solid; border-radius: 0; width: 6px; height: 10px; transform: rotate(45deg); margin: 0 2px; }
+    .stage[data-state="unobserved"] .marker { border-style: dashed; }
+    .stage-label { font-size: 14px; color: var(--text); }
+    .stage-state { text-align: right; font-size: 13px; }
+    .stage:is([data-state="pending"],[data-state="unobserved"]) .stage-label { color: var(--muted); }
+    .stage[data-state="running"] .stage-label { font-weight: 650; }
+    dialog { width: min(94vw,460px); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    dialog::backdrop { background: #10182099; }
+    dialog p { margin: 10px 0 16px; overflow-wrap: anywhere; }
     [hidden] { display: none !important; }
+    @media (min-width: 1000px) {
+      .layout { grid-template-columns: minmax(0,1.1fr) minmax(0,.85fr) minmax(0,1.05fr); grid-template-areas: "job stages camera"; }
+      .layout:has(#camera-card[hidden]) { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); grid-template-areas: "job stages"; }
+    }
     @media (max-width: 680px) {
-      .layout { grid-template-columns: 1fr; }
-      .toolbar { flex-wrap: wrap; }
+      .layout { grid-template-columns: minmax(0,1fr); grid-template-areas: "job" "stages" "camera"; }
+      header { flex-wrap: wrap; gap: 10px; }
+      .toolbar { order: 3; flex-basis: 100%; justify-content: space-between; }
+      .picker { flex: 1; width: auto; }
+      .recordings-body { grid-template-columns: 1fr; }
+      .recordings-body > #video-controls { grid-row: 1; }
+      .gallery { max-height: none; }
     }
   </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ico-overview" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M11 10v10"/></symbol>
+  <symbol id="ico-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/></symbol>
+  <symbol id="ico-device" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7h16M12 7v4l-1 1h2l-1-1M8 17h8"/></symbol>
+  <symbol id="ico-model" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="ico-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="ico-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="7"/><path d="M10 3h4m-2 4V3m0 7v4m6-5 2-2"/></symbol>
+  <symbol id="ico-layers" viewBox="0 0 24 24"><path d="m12 4 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+  <symbol id="ico-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M11 10c-3-3-2-6 1-7 2 0 3 2 2 4l-1 3m1 1c4-1 6 1 5 4-1 2-4 2-6-1m-2 0c0 4-3 6-5 4-2-2-1-4 3-5l1-1"/></symbol>
+  <symbol id="ico-nozzle" viewBox="0 0 24 24"><path d="M8 3h8v5H8zm-2 5h12v5l-4 3v2h-4v-2l-4-3zm6 13v.1"/></symbol>
+  <symbol id="ico-bed" viewBox="0 0 24 24"><path d="M4 16h16v4H4zm4-3c-2-2 2-3 0-6m4 6c-2-2 2-3 0-6m4 6c-2-2 2-3 0-6"/></symbol>
+  <symbol id="ico-spool" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="m9 7 1 2m5-2-1 2m4 4-2-.3m-1 5-1-2m-5 2 1-2m-4-3 2-.3"/></symbol>
+  <symbol id="ico-checklist" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4m3 2h9M3 13l2 2 4-4m3 2h9M4 20h3m5 0h9"/></symbol>
+  <symbol id="ico-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="ico-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  <symbol id="ico-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+</svg>
 <main>
   <header>
     <div class="wordmark">
@@ -148,52 +317,116 @@
       <button type="button" data-language="pt" aria-pressed="true">PT</button>
       <button type="button" data-language="en" aria-pressed="false">EN</button>
     </div>
+    <div class="toolbar">
+      <div class="picker">
+        <label for="printer" class="visually-hidden" data-text="printer"></label>
+        <div class="select-wrap">
+          <svg class="icon" aria-hidden="true"><use href="#ico-device"/></svg>
+          <select id="printer" disabled></select>
+        </div>
+      </div>
+      <div class="printer-status">
+        <p id="connection" class="connection" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text"></span></p>
+        <p id="firmware-version" class="firmware-version" hidden></p>
+      </div>
+    </div>
   </header>
-  <div class="toolbar">
-    <div class="picker">
-      <label for="printer" data-text="printer"></label>
-      <div class="select-wrap"><select id="printer" disabled></select></div>
+  <details id="plugin-updates" class="card updates" hidden>
+    <summary><svg class="icon" aria-hidden="true"><use href="#ico-download"/></svg><span id="update-summary"></span></summary>
+    <div class="update-body">
+      <p id="update-status" role="status"></p>
+      <p id="update-migration" data-text="updateMigration" hidden></p>
+      <button id="update-action" type="button"></button>
+      <div id="update-file" hidden>
+        <label for="update-path" data-text="updatePath"></label>
+        <input id="update-path" readonly>
+      </div>
     </div>
-    <div class="toolbar-actions">
-      <p id="connection" class="connection" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text"></span></p>
-      <button id="fluidd-button" type="button" hidden data-text="fluidd"></button>
-    </div>
-  </div>
+  </details>
   <section id="empty" class="card">
     <h2 id="empty-title"></h2>
     <p id="empty-detail" class="muted"></p>
   </section>
   <div id="panel" hidden>
-    <div class="metrics">
-      <article class="card metric">
-        <div class="metric-top"><h2 data-text="nozzle"></h2><span id="nozzle-goal" class="goal"></span></div>
-        <strong id="nozzle">—</strong>
-      </article>
-      <article class="card metric">
-        <div class="metric-top"><h2 data-text="bed"></h2><span id="bed-goal" class="goal"></span></div>
-        <strong id="bed">—</strong>
-      </article>
-    </div>
-    <div class="layout">
-      <article class="card">
-        <div class="heading"><h2 data-text="print"></h2><span id="job-state" class="pill"></span></div>
+    <nav id="sections" class="tabs" role="tablist">
+      <button id="tab-overview" class="icon-text" type="button" role="tab" aria-controls="overview" aria-selected="true" data-tab="overview"><svg class="icon" aria-hidden="true"><use href="#ico-overview"/></svg><span data-text="overview"></span></button>
+      <button id="tab-videos" class="icon-text" type="button" role="tab" aria-controls="recordings" aria-selected="false" data-tab="videos"><svg class="icon" aria-hidden="true"><use href="#ico-film"/></svg><span data-text="recordings"></span></button>
+    </nav>
+    <section id="overview" class="layout" role="tabpanel" aria-labelledby="tab-overview">
+      <article class="card job-card">
+        <div class="heading">
+          <h2 class="section-title"><svg class="icon" aria-hidden="true"><use href="#ico-model"/></svg><span data-text="print"></span></h2>
+          <span id="job-state" class="pill"></span>
+        </div>
         <h3 id="job-name" class="job-name"></h3>
-        <div class="job-footer"><strong id="percent" class="percent">—</strong></div>
-        <div id="progress" class="progress" role="progressbar"><div id="bar" class="bar"></div></div>
+        <div class="job-footer">
+          <div id="progress" class="progress" role="progressbar"><div id="bar" class="bar"></div></div>
+          <strong id="percent" class="percent">—</strong>
+        </div>
         <dl id="job-details" class="job-details" hidden>
-          <div id="elapsed-detail" hidden><dt data-text="elapsed"></dt><dd id="elapsed"></dd></div>
-          <div id="layers-detail" hidden><dt data-text="layers"></dt><dd id="layers"></dd></div>
-          <div id="part-fan-detail" hidden><dt data-text="partFan"></dt><dd id="part-fan"></dd></div>
+          <div id="elapsed-detail" hidden><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-clock"/></svg><span data-text="elapsed"></span></dt><dd id="elapsed"></dd></div>
+          <div id="remaining-detail" hidden><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-timer"/></svg><span data-text="remaining"></span></dt><dd id="remaining"></dd></div>
+          <div id="layers-detail" hidden><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-layers"/></svg><span data-text="layers"></span></dt><dd id="layers"></dd></div>
         </dl>
+        <dl class="readings">
+          <div><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-nozzle"/></svg><span data-text="nozzle"></span></dt><dd><span id="nozzle">—</span> <span id="nozzle-goal" class="goal"></span></dd></div>
+          <div><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-bed"/></svg><span data-text="bed"></span></dt><dd><span id="bed">—</span> <span id="bed-goal" class="goal"></span></dd></div>
+          <div id="part-fan-detail" hidden><dt class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-fan"/></svg><span data-text="partFan"></span></dt><dd id="part-fan"></dd></div>
+        </dl>
+        <section class="ifs-inline" aria-labelledby="ifs-title">
+          <div class="heading"><h3 id="ifs-title" class="icon-text"><svg class="icon" aria-hidden="true"><use href="#ico-spool"/></svg><span data-text="ifs"></span></h3><span id="ifs-count" class="muted"></span></div>
+          <div id="slots" class="slots"></div>
+        </section>
       </article>
-      <article class="card">
-        <div class="heading"><h2 data-text="ifs"></h2><span id="ifs-count" class="muted"></span></div>
-        <div id="slots" class="slots"></div>
+      <section id="print-stages" class="card stages-card" aria-labelledby="print-stages-title" hidden>
+        <h2 id="print-stages-title" class="section-title"><svg class="icon" aria-hidden="true"><use href="#ico-checklist"/></svg><span data-text="printStages"></span></h2>
+        <ol id="stage-list" class="stages"></ol>
+      </section>
+      <article class="card camera-card" id="camera-card" hidden>
+        <div class="heading">
+          <h2 class="section-title"><svg class="icon" aria-hidden="true"><use href="#ico-camera"/></svg><span data-text="camera"></span></h2>
+          <label id="camera-control" class="camera-control" hidden>
+            <span data-text="live"></span>
+            <input id="camera-switch" type="checkbox" role="switch">
+          </label>
+        </div>
+        <div id="camera-viewport" class="camera-viewport" data-live="false">
+          <p id="camera-placeholder" class="muted" role="status">
+            <svg class="icon" aria-hidden="true"><use href="#ico-camera"/></svg><span id="camera-status"></span>
+          </p>
+          <img id="camera-feed" alt="" hidden>
+        </div>
       </article>
-    </div>
+    </section>
+    <section id="recordings" class="card recordings" role="tabpanel" aria-labelledby="tab-videos" hidden>
+      <p id="video-list-notice" class="icon-text muted video-list-status" role="status">
+        <svg class="icon" aria-hidden="true"><use href="#ico-film"/></svg><span id="video-list-status"></span>
+      </p>
+      <template id="video-fallback"><svg class="icon" aria-hidden="true"><use href="#ico-film"/></svg></template>
+      <div id="recordings-body" class="recordings-body" hidden>
+        <ul id="video-gallery" class="gallery"></ul>
+        <div id="video-controls">
+          <video id="video-player" controls preload="none" playsinline></video>
+          <div class="video-actions">
+            <a id="video-download" class="icon-text" download><svg class="icon" aria-hidden="true"><use href="#ico-download"/></svg><span data-text="downloadVideo"></span></a>
+            <button id="video-remove" class="icon-text danger" type="button"><svg class="icon" aria-hidden="true"><use href="#ico-trash"/></svg><span data-text="removeVideo"></span></button>
+          </div>
+        </div>
+      </div>
+      <p id="video-status" class="muted video-status" role="status" hidden></p>
+    </section>
   </div>
-  <iframe id="fluidd" class="fluidd" title="Fluidd" hidden sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"></iframe>
   <p id="discovery-note" class="muted discovery-note" hidden data-text="discoveryUnavailable"></p>
+  <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-name">
+    <form method="dialog">
+      <h2 id="remove-title" class="section-title"><svg class="icon" aria-hidden="true"><use href="#ico-trash"/></svg><span data-text="removeTitle"></span></h2>
+      <p id="remove-name"></p>
+      <div class="video-actions">
+        <button type="submit" data-text="keepVideo" autofocus></button>
+        <button id="remove-confirm" type="button" class="icon-text danger"><svg class="icon" aria-hidden="true"><use href="#ico-trash"/></svg><span data-text="removeVideo"></span></button>
+      </div>
+    </form>
+  </dialog>
 </main>
 <script>
   const messages = {
@@ -201,10 +434,34 @@
       printer: "Impressora", refresh: "Conectando…", online: "Conectada", offline: "Indisponível",
       searching: "Buscando impressoras", discoveryHelp: "Ligue uma AD5X com Brasa OS na mesma rede do computador.",
       discoveryUnavailable: "Descoberta automática indisponível. As impressoras cadastradas continuam acessíveis.",
+      pluginUpdates: "Atualizações do AD5X Universal", updateCheck: "Verificar atualizações",
+      updateAvailable: "Nova versão disponível", updateDownload: "Baixar pacote",
+      updateIdle: "A primeira consulta ativa a verificação ao abrir a aba Brasa.", updateChecking: "Consultando versões…",
+      updateCurrent: "O plugin está atualizado.", updateUnpublished: "Ainda não há uma versão publicada.",
+      updateMissing: "A nova versão ainda não tem um pacote para o Orca.",
+      updateCheckError: "Não foi possível consultar o GitHub. Confira a conexão e a permissão do Orca.",
+      updateDownloading: "Baixando e verificando o pacote…",
+      updateDownloadError: "Não foi possível baixar ou verificar o pacote. Tente novamente.",
+      updateDownloaded: "Pacote verificado. Em Plugins → Instalar plugin local, selecione o arquivo e confirme a substituição. Depois, marque Ativar.",
+      updateLegacyReady: "Pacote verificado. Copie o caminho abaixo antes de abrir o menu Plugins.",
+      updateMigration: "Em Plugins, remova a cópia antiga, instale o pacote como plugin local e marque Ativar. Seus cadastros e histórico já estão guardados.",
+      updatePath: "Caminho do pacote",
       noPrinter: "Nenhuma impressora cadastrada", printerHelp: "Confira a instalação do AD5X Universal e a conexão de rede.",
-      fluidd: "Abrir Fluidd ↗", back: "Voltar ao painel", nozzle: "Bico", bed: "Mesa",
+      nozzle: "Bico", bed: "Mesa",
+      camera: "Câmera da câmara", live: "Ao vivo", cameraOff: "Ative a câmera para acompanhar a impressão.",
+      cameraConnecting: "Carregando câmera…", cameraUnavailable: "Sinal da câmera indisponível.",
+      cameraMissing: "Nenhuma câmera da câmara configurada.",
+      recordings: "Timelapses", noVideos: "Nenhum vídeo salvo nesta impressora.",
+      loadingVideos: "Carregando vídeos…", videosUnavailable: "Não foi possível carregar os vídeos da impressora.",
+      overview: "Resumo", sections: "Seções do Brasa",
+      downloadVideo: "Baixar MP4", removeVideo: "Remover vídeo", removeTitle: "Remover este timelapse da impressora?",
+      keepVideo: "Manter vídeo", removingVideo: "Removendo vídeo…", removedVideo: "Vídeo removido.", removeFailed: "Não foi possível remover o vídeo.",
+      printStages: "Etapas da impressão", home: "Referenciar eixos", heat_bed: "Aquecer mesa", heat_nozzle: "Aquecer bico",
+      soak: "Estabilizar mesa", clean: "Limpar bico", check_z: "Conferir altura Z", mesh: "Nivelar mesa", purge: "Purgar filamento",
+      layersStep: "Imprimir camadas", pending: "A fazer", running: "Em andamento", done: "Concluída", pausedStep: "Pausada",
+      stopped: "Interrompida", failed: "Falhou", unobserved: "Sem registro", CANCELLED: "Cancelada",
       goal: "Meta", print: "Impressão", ifs: "Filamentos IFS", noJob: "Sem impressão atual",
-      elapsed: "Tempo decorrido", layers: "Camada", partFan: "Ventoinha da peça",
+      elapsed: "Tempo decorrido", remaining: "Tempo restante estimado", layers: "Camada", partFan: "Ventoinha",
       active: "No cabeçote", loaded: "Disponível", empty: "Vazio", undefined: "Sem tipo",
       IDLE: "Pronta", RUNNING: "Imprimindo", PAUSE: "Pausada", FINISH: "Concluída",
       PREPARE: "Preparando", FAILED: "Interrompida", UNKNOWN: "Aguardando"
@@ -213,10 +470,34 @@
       printer: "Printer", refresh: "Connecting…", online: "Connected", offline: "Unavailable",
       searching: "Looking for printers", discoveryHelp: "Connect a Brasa OS AD5X to the same network as the computer.",
       discoveryUnavailable: "Automatic discovery is unavailable. Configured printers are still accessible.",
+      pluginUpdates: "AD5X Universal updates", updateCheck: "Check for updates",
+      updateAvailable: "New version available", updateDownload: "Download package",
+      updateIdle: "The first check enables update checks when you open the Brasa tab.", updateChecking: "Checking versions…",
+      updateCurrent: "The plugin is up to date.", updateUnpublished: "A version hasn't been published yet.",
+      updateMissing: "The new version doesn't have an Orca package yet.",
+      updateCheckError: "Couldn't reach GitHub. Check your connection and Orca permissions.",
+      updateDownloading: "Downloading and verifying the package…",
+      updateDownloadError: "Couldn't download or verify the package. Try again.",
+      updateDownloaded: "Package verified. In Plugins → Install local plugin, select the file and confirm the replacement. Then enable it.",
+      updateLegacyReady: "Package verified. Copy the path below before opening the Plugins menu.",
+      updateMigration: "In Plugins, remove the old entry, install the package as a local plugin and enable it. Your printers and history have been saved.",
+      updatePath: "Package path",
       noPrinter: "No configured printers", printerHelp: "Check your AD5X Universal installation and network connection.",
-      fluidd: "Open Fluidd ↗", back: "Back to dashboard", nozzle: "Nozzle", bed: "Bed",
+      nozzle: "Nozzle", bed: "Bed",
+      camera: "Chamber camera", live: "Live", cameraOff: "Turn on the camera to watch the print.",
+      cameraConnecting: "Loading camera…", cameraUnavailable: "Camera feed unavailable.",
+      cameraMissing: "No chamber camera configured.",
+      recordings: "Timelapses", noVideos: "No videos saved on this printer.",
+      loadingVideos: "Loading videos…", videosUnavailable: "Could not load videos from the printer.",
+      overview: "Overview", sections: "Brasa sections",
+      downloadVideo: "Download MP4", removeVideo: "Remove video", removeTitle: "Remove this timelapse from the printer?",
+      keepVideo: "Keep video", removingVideo: "Removing video…", removedVideo: "Video removed.", removeFailed: "Could not remove the video.",
+      printStages: "Print stages", home: "Home axes", heat_bed: "Heat bed", heat_nozzle: "Heat nozzle",
+      soak: "Stabilize bed", clean: "Clean nozzle", check_z: "Check Z height", mesh: "Level bed", purge: "Purge filament",
+      layersStep: "Print layers", pending: "Pending", running: "In progress", done: "Complete", pausedStep: "Paused",
+      stopped: "Stopped", failed: "Failed", unobserved: "Not recorded", CANCELLED: "Cancelled",
       goal: "Target", print: "Print", ifs: "IFS filaments", noJob: "No current print",
-      elapsed: "Elapsed", layers: "Layer", partFan: "Part fan",
+      elapsed: "Elapsed", remaining: "Estimated time left", layers: "Layer", partFan: "Part fan",
       active: "In toolhead", loaded: "Available", empty: "Empty", undefined: "No type",
       IDLE: "Ready", RUNNING: "Printing", PAUSE: "Paused", FINISH: "Complete",
       PREPARE: "Preparing", FAILED: "Interrupted", UNKNOWN: "Waiting"
@@ -229,26 +510,36 @@
   let selectedId = null;
   let pending = true;
   let discovery = null;
-  let openFluidd = null;
+  let activeCamera = null;
+  let cameraMode = null;
+  let cameraMessage = null;
+  let cameraTimer = null;
+  let selectedVideo = null;
+  let removalTarget = null;
+  let videoRemoval = null;
+  let activeTab = "overview";
+  let pluginUpdate = null;
   try { language = localStorage.getItem("brasa.language") === "en" ? "en" : "pt"; } catch (_) {}
   const t = key => messages[language][key];
-  const temperature = n => Number.isFinite(n) ? n.toLocaleString(language, { maximumFractionDigits: 1 }) + " °C" : "—";
-  function duration(seconds) {
+  const reading = n => Number.isFinite(n) ? n.toLocaleString(language, { maximumFractionDigits: 1 }) : "—";
+  const temperature = n => Number.isFinite(n) ? reading(n) + " °C" : "—";
+  function duration(seconds, exact = true) {
     if (!Number.isFinite(seconds) || seconds < 0) return null;
     const elapsed = Math.floor(seconds);
     const hours = Math.floor(elapsed / 3600);
     const minutes = Math.floor(elapsed / 60) % 60;
-    return hours ? hours + " h " + minutes + " min" : minutes + " min " + (elapsed % 60) + " s";
+    if (hours) return hours + " h " + minutes + " min";
+    if (!exact) return minutes ? minutes + " min" : "< 1 min";
+    return minutes + " min " + (elapsed % 60) + " s";
   }
   function renderJobDetails(state) {
     const layer = state?.current_layer;
     const total = state?.total_layers;
-    const fan = state?.part_fan;
     const values = {
       elapsed: duration(state?.elapsed_seconds),
+      remaining: duration(state?.remaining_seconds, false),
       layers: Number.isInteger(layer) && layer >= 0 && Number.isInteger(total) && total > 0
-        ? layer + "/" + total : null,
-      "part-fan": Number.isFinite(fan) ? fan + "%" : null
+        ? layer + "/" + total : null
     };
     for (const [id, value] of Object.entries(values)) {
       get(id + "-detail").hidden = value === null;
@@ -274,16 +565,166 @@
     material.className = "slot-material";
     material.textContent = slot ? loaded ? slot.material || t("undefined") : t("empty") : "—";
     const detail = document.createElement("p");
-    detail.className = "slot-status";
+    detail.className = "visually-hidden";
     detail.textContent = loaded ? t(current === i ? "active" : "loaded") : "";
+    card.title = detail.textContent;
     card.append(top, material, detail);
     return card;
   }
-  function setFluidd(url) {
-    if (openFluidd === url) return;
-    openFluidd = url;
-    if (url) get("fluidd").src = url;
-    else get("fluidd").removeAttribute("src");
+  function cameraStatus(message) {
+    cameraMessage = message;
+    get("camera-status").textContent = message ? t(message) : "";
+    get("camera-placeholder").hidden = message === null;
+    get("camera-feed").hidden = message !== null;
+    get("camera-viewport").dataset.live = String(message === null);
+  }
+  function refreshCamera() {
+    if (cameraMode !== "snapshot") return;
+    const url = new URL(activeCamera.snapshot);
+    url.searchParams.set("brasa", Date.now());
+    get("camera-feed").src = url.href;
+  }
+  function useSnapshots() {
+    clearTimeout(cameraTimer);
+    if (!activeCamera?.snapshot) {
+      cameraMode = null;
+      cameraStatus("cameraUnavailable");
+      return;
+    }
+    cameraMode = "snapshot";
+    refreshCamera();
+  }
+  function renderCamera(printer) {
+    const enabled = printer?.firmware === "moonraker";
+    const camera = enabled && printer.reading ? printer.camera : null;
+    const toggle = get("camera-switch");
+    get("camera-card").hidden = !enabled;
+    get("camera-control").hidden = !camera;
+    if (!camera || !toggle.checked || document.hidden || activeTab !== "overview") {
+      clearTimeout(cameraTimer);
+      activeCamera = camera;
+      cameraMode = null;
+      get("camera-feed").removeAttribute("src");
+      cameraStatus(!enabled || !printer?.reading ? "cameraUnavailable" : camera ? "cameraOff" :
+        printer.camera_checked ? "cameraMissing" : "cameraConnecting");
+      return;
+    }
+    if (JSON.stringify(camera) === JSON.stringify(activeCamera) && cameraMode) {
+      cameraStatus(cameraMessage);
+      return;
+    }
+    clearTimeout(cameraTimer);
+    activeCamera = camera;
+    const feed = get("camera-feed");
+    const scale = camera.rotation % 180 ? .56 : 1;
+    feed.style.transform = `rotate(${camera.rotation}deg) scale(${camera.flip_x ? -scale : scale}, ${camera.flip_y ? -scale : scale})`;
+    cameraStatus("cameraConnecting");
+    if (camera.stream) {
+      cameraMode = "stream";
+      feed.src = camera.stream;
+      cameraTimer = setTimeout(useSnapshots, 5000);
+    } else useSnapshots();
+  }
+  function renderVideos(printer) {
+    const showing = activeTab === "videos" && !document.hidden;
+    const offline = printer?.seen && !printer.reading;
+    const videos = printer?.firmware === "moonraker" && !offline ? (printer.videos ?? []) : [];
+    const gallery = get("video-gallery");
+    const player = get("video-player");
+    const download = get("video-download");
+    const listStatus = get("video-list-status");
+    const status = offline || (printer?.videos_checked && printer.videos == null)
+      ? "videosUnavailable" : printer?.videos_checked ? "noVideos" : "loadingVideos";
+    get("video-list-notice").hidden = videos.length > 0;
+    if (listStatus.textContent !== t(status)) listStatus.textContent = t(status);
+    get("recordings-body").hidden = !videos.length;
+    const selected = videos.find(video => video.url === selectedVideo) || videos[0];
+    selectedVideo = selected?.url ?? null;
+    const version = JSON.stringify([language, showing, videos]);
+    if (version !== gallery.dataset.version) {
+      const date = new Intl.DateTimeFormat(language, {dateStyle: "short", timeStyle: "short"});
+      gallery.replaceChildren(...(showing ? videos.map(video => {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.value = video.url;
+        const title = document.createElement("strong");
+        title.className = "gallery-name";
+        title.textContent = video.name.replace(/^timelapse_/i, "").replace(/\.gcode_\d{8}_\d{4}\.mp4$/i, "");
+        title.title = video.name;
+        const details = document.createElement("span");
+        details.className = "muted";
+        const size = video.size >= 1048576 ? (video.size / 1048576).toLocaleString(language, {maximumFractionDigits: 1}) + " MB"
+          : Math.ceil(video.size / 1024) + " KB";
+        details.textContent = date.format(new Date(video.modified * 1000)) + " · " + size;
+        const preview = document.createElement(video.preview ? "img" : "span");
+        if (video.preview) { preview.src = video.preview; preview.alt = ""; preview.loading = "lazy"; }
+        else {
+          preview.className = "video-placeholder";
+          preview.append(get("video-fallback").content.cloneNode(true));
+        }
+        button.append(preview, title, details);
+        button.addEventListener("click", () => { selectedVideo = video.url; videoRemoval = null; render(); });
+        li.append(button);
+        return li;
+      }) : []));
+      gallery.dataset.version = version;
+    }
+    for (const button of gallery.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.value === selectedVideo));
+    }
+    const src = showing && selected ? selected.url : null;
+    if (player.getAttribute("src") !== src) {
+      if (src) { player.src = src; player.poster = selected.preview || ""; }
+      else { player.removeAttribute("src"); player.load(); }
+    }
+    if (selected) {
+      download.href = selected.url;
+      download.download = selected.name;
+    } else download.removeAttribute("href");
+    const notice = videoRemoval?.status;
+    get("video-remove").disabled = !selected || !printer?.reading || notice === "pending";
+    get("video-status").hidden = !notice;
+    get("video-status").textContent = notice ? t({pending:"removingVideo", success:"removedVideo", error:"removeFailed"}[notice]) : "";
+  }
+  function renderTimeline(state) {
+    const list = get("stage-list");
+    const steps = state?.timeline || [];
+    get("print-stages").hidden = !steps.length;
+    const version = JSON.stringify([language, steps]);
+    if (version === list.dataset.version) return;
+    list.dataset.version = version;
+    const statusLabel = status => t(status === "paused" ? "pausedStep" : status);
+    list.replaceChildren(...steps.map(entry => {
+      const row = document.createElement("li");
+      row.className = "stage";
+      row.dataset.state = entry.status;
+      if (["running", "paused"].includes(entry.status)) row.setAttribute("aria-current", "step");
+      const marker = document.createElement("span");
+      marker.className = "marker";
+      marker.setAttribute("aria-hidden", "true");
+      const title = document.createElement("span");
+      title.className = "stage-label";
+      title.textContent = t(entry.step === "layers" ? "layersStep" : entry.step);
+      const label = document.createElement("span");
+      label.className = "stage-state";
+      label.textContent = statusLabel(entry.status);
+      row.title = `${title.textContent} · ${label.textContent}`;
+      row.append(marker, title, label);
+      return row;
+    }));
+  }
+  function renderTabs(printer) {
+    const hasBrasa = printer?.firmware === "moonraker";
+    if (!hasBrasa) activeTab = "overview";
+    for (const button of get("sections").querySelectorAll("[data-tab]")) {
+      const active = activeTab === button.dataset.tab;
+      button.hidden = !hasBrasa && button.dataset.tab !== "overview";
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+      get(button.getAttribute("aria-controls")).hidden = !active;
+    }
+    get("sections").hidden = !hasBrasa;
   }
   function render() {
     const select = get("printer");
@@ -298,29 +739,42 @@
     }
     select.disabled = !printers.length;
     if (printer) select.value = printer.id;
-    if (openFluidd && openFluidd !== printer?.web) setFluidd(null);
     const connection = state ? "online" : printer?.seen ? "offline" : "refresh";
     get("connection").hidden = !printer;
     get("connection").dataset.status = state ? "ok" : printer?.seen ? "offline" : "pending";
     if (get("connection-text").textContent !== t(connection)) get("connection-text").textContent = t(connection);
-    get("fluidd-button").hidden = !printer?.web;
-    get("fluidd-button").textContent = t(openFluidd ? "back" : "fluidd");
-    get("fluidd").hidden = !openFluidd;
+    const firmware = get("firmware-version");
+    const version = state && printer.firmware_version;
+    firmware.hidden = !version;
+    firmware.textContent = version ? `Firmware ${version}` : "";
     get("empty").hidden = Boolean(printer);
-    get("panel").hidden = !printer || Boolean(openFluidd);
+    get("panel").hidden = !printer;
     get("discovery-note").hidden = discovery !== false;
     get("empty-title").textContent = t(pending || discovery !== false ? "searching" : "noPrinter");
     get("empty-detail").textContent = t(discovery !== false ? "discoveryHelp" : "printerHelp");
+    renderTabs(printer);
+    renderCamera(printer);
+    renderVideos(printer);
+    renderTimeline(state);
     if (!printer) return;
     for (const metric of ["nozzle", "bed"]) {
-      get(metric).textContent = temperature(state?.[metric]);
       const target = state?.[metric + "_target"];
-      get(metric + "-goal").textContent = target > 0 ? t("goal") + " " + temperature(target) : "";
+      get(metric).textContent = target > 0 ? reading(state?.[metric]) : temperature(state?.[metric]);
+      const goal = get(metric + "-goal");
+      goal.textContent = target > 0 ? "/ " + temperature(target) : "";
+      goal.title = target > 0 ? t("goal") + " " + temperature(target) : "";
     }
+    const hasFan = Number.isFinite(state?.part_fan);
+    get("part-fan-detail").hidden = !hasFan;
+    get("part-fan").textContent = hasFan ? state.part_fan + "%" : "";
     const progress = state?.state === "FINISH" ? 100 : Number.isFinite(state?.progress) ?
       Math.round(Math.max(0, Math.min(100, state.progress))) : null;
-    get("job-state").textContent = t(state?.state) || t("UNKNOWN");
-    get("job-name").textContent = state?.filename || t("noJob");
+    const jobState = state?.job_state === "RUNNING" && !state.phase?.includes("layers") ? "PREPARE" : state?.job_state || state?.state;
+    get("job-state").textContent = t(jobState) || t("UNKNOWN");
+    get("job-state").dataset.state = jobState || "UNKNOWN";
+    const filename = state?.filename || "";
+    get("job-name").textContent = filename ? filename.replace(/\.(?:gcode|gcode\.3mf)$/i, "") : t("noJob");
+    get("job-name").title = filename;
     get("percent").textContent = progress === null ? "—" : progress + "%";
     get("bar").style.width = (progress ?? 0) + "%";
     get("progress").setAttribute("aria-label", t("print"));
@@ -332,12 +786,51 @@
     get("slots").replaceChildren(...[0, 1, 2, 3].map(i =>
       slotCard(slots.find(slot => slot.id === i), i, state?.current)));
   }
+  function renderUpdate(next) {
+    const previous = pluginUpdate;
+    pluginUpdate = next;
+    if (!next) return;
+    const details = get("plugin-updates");
+    details.hidden = false;
+    const available = ["available", "downloading", "download_error", "downloaded"].includes(next.status);
+    details.dataset.available = String(available);
+    if (next.status === "available" && next.version !== previous?.version) details.open = true;
+    get("update-summary").textContent = available ? `${t("updateAvailable")} · ${next.version}`
+      : `${t("pluginUpdates")} · ${next.installed}`;
+    const status = {
+      idle: "updateIdle", checking: "updateChecking", current: "updateCurrent",
+      unpublished: "updateUnpublished", missing_package: "updateMissing", check_error: "updateCheckError",
+      downloading: "updateDownloading", download_error: "updateDownloadError", downloaded: "updateDownloaded"
+    };
+    const legacy = next.status === "downloaded" && next.legacy;
+    const message = next.status === "available" ? `${next.installed} → ${next.version}`
+      : t(legacy ? "updateLegacyReady" : status[next.status]);
+    if (get("update-status").textContent !== message) get("update-status").textContent = message;
+    const action = get("update-action");
+    action.textContent = t(available ? "updateDownload" : "updateCheck");
+    action.disabled = next.status === "checking" || next.status === "downloading";
+    action.hidden = next.status === "downloaded";
+    get("update-file").hidden = next.status !== "downloaded";
+    get("update-migration").hidden = !legacy;
+    if (get("update-path").value !== (next.path || "")) get("update-path").value = next.path || "";
+  }
+  get("update-path").addEventListener("click", event => event.target.select());
+  get("update-action").addEventListener("click", () => {
+    if (!pluginUpdate) return;
+    const download = ["available", "download_error"].includes(pluginUpdate.status);
+    window.orca?.postMessage(download ? {type: "download_plugin_update", version: pluginUpdate.version}
+      : {type: "check_plugin_update"});
+  });
+
   function translate() {
     document.documentElement.lang = language === "pt" ? "pt-BR" : "en";
+    get("camera-feed").alt = t("camera");
+    get("sections").setAttribute("aria-label", t("sections"));
     for (const label of document.querySelectorAll("[data-text]")) label.textContent = t(label.dataset.text);
     for (const button of document.querySelectorAll("[data-language]")) {
       button.setAttribute("aria-pressed", String(button.dataset.language === language));
     }
+    renderUpdate(pluginUpdate);
     render();
   }
   document.querySelectorAll("[data-language]").forEach(button => button.addEventListener("click", () => {
@@ -347,26 +840,74 @@
   }));
   get("printer").addEventListener("change", event => {
     selectedId = event.target.value;
+    get("camera-switch").checked = false;
+    selectedVideo = null;
+    videoRemoval = null;
     render();
+    refresh();
   });
-  get("fluidd-button").addEventListener("click", () => {
-    setFluidd(openFluidd ? null : printers.find(item => item.id === selectedId)?.web);
+  get("camera-switch").addEventListener("change", render);
+  for (const tab of get("sections").querySelectorAll("[data-tab]")) {
+    tab.addEventListener("click", () => { activeTab = tab.dataset.tab; render(); });
+  }
+  get("sections").addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const tabs = [...get("sections").querySelectorAll("[data-tab]:not([hidden])")];
+    const index = tabs.findIndex(tab => tab.dataset.tab === activeTab);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+    event.preventDefault();
+    tabs[next].click();
+    tabs[next].focus();
+  });
+  get("video-remove").addEventListener("click", () => {
+    const printer = printers.find(item => item.id === selectedId);
+    const video = printer?.videos?.find(item => item.url === selectedVideo);
+    if (!video) return;
+    removalTarget = {printer: printer.id, name: video.name, modified: video.modified};
+    get("remove-name").textContent = video.name;
+    get("remove-dialog").showModal();
+  });
+  get("remove-confirm").addEventListener("click", () => {
+    if (!removalTarget) return;
+    videoRemoval = {name: removalTarget.name, status: "pending"};
+    window.orca?.postMessage({type: "remove_timelapse", ...removalTarget});
+    get("remove-dialog").close();
     render();
+    refresh();
   });
+  document.addEventListener("visibilitychange", render);
+  get("camera-feed").addEventListener("load", () => {
+    if (!cameraMode) return;
+    clearTimeout(cameraTimer);
+    cameraStatus(null);
+    if (cameraMode === "snapshot") cameraTimer = setTimeout(refreshCamera, 1250);
+  });
+  get("camera-feed").addEventListener("error", () => {
+    if (cameraMode === "stream") useSnapshots();
+    else if (cameraMode === "snapshot") {
+      cameraStatus("cameraUnavailable");
+      cameraTimer = setTimeout(refreshCamera, 2500);
+    }
+  });
+  const refresh = () => window.orca?.postMessage({type: "refresh", printer: selectedId});
   translate();
   if (window.orca) {
     window.orca.onMessage(data => {
+      if (data?.type === "plugin_update") return renderUpdate(data.update);
       if (data?.type !== "printers") return;
+      if (data.plugin_update) renderUpdate(data.plugin_update);
       pending = false;
       printers = [...data.printers].sort((a, b) => printerOrder.compare(a.name, b.name));
       discovery = data.discovery;
+      if (videoRemoval && data.video_removal?.name === videoRemoval.name) videoRemoval = data.video_removal;
       if (!printers.some(item => item.id === selectedId)) {
+        get("camera-switch").checked = false;
         selectedId = printers.find(item => item.id === data.selected)?.id ||
           printers.find(item => item.firmware === "moonraker")?.id || printers[0]?.id;
       }
       render();
     });
-    const refresh = () => window.orca.postMessage({type: "refresh"});
     refresh();
     window.setInterval(refresh, 3000);
   }

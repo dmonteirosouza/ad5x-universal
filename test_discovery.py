@@ -64,6 +64,42 @@ class DiscoveryTests(unittest.TestCase):
         directory.update_discovery({"test": False}, lambda _: self.fail("Removed services need no lookup"))
         self.assertFalse(directory.discovered)
 
+    def test_panel_distinguishes_video_loading_failure_and_empty_list(self):
+        printer = {"name": "AD5X 2", "host": "192.0.2.20", "firmware": "moonraker"}
+        directory = agent.PrinterDirectory([printer])
+        with patch.object(directory, "ensure_worker"):
+            pending = directory.panel_state()["printers"][0]
+            self.assertFalse(pending["videos_checked"])
+            self.assertIsNone(pending["videos"])
+            for listing in (None, []):
+                directory.panel_media[printer["host"]] = (0, None, listing)
+                checked = directory.panel_state()["printers"][0]
+                self.assertTrue(checked["videos_checked"])
+                self.assertEqual(checked["videos"], listing)
+
+    def test_brasa_firmware_version_is_optional(self):
+        printer = {"name": "AD5X 2", "host": "192.0.2.20", "firmware": "moonraker"}
+        with patch.object(agent, "request_json", return_value={"result": {"os_version": "v0.22.0-test.3.toque.1"}}) as request:
+            self.assertEqual(agent.brasa_version(printer), "v0.22.0-test.3.toque.1")
+            request.assert_called_once_with(printer, "/machine/kiln_os/info", timeout=2)
+        with patch.object(agent, "request_json", side_effect=TimeoutError):
+            self.assertIsNone(agent.brasa_version(printer))
+
+    def test_panel_reports_each_online_printers_firmware_version(self):
+        brasa = {"name": "AD5X 2", "host": "192.0.2.20", "firmware": "moonraker"}
+        stock = {"name": "AD5X 1", "host": "192.0.2.10", "firmware": "flashforge"}
+        directory = agent.PrinterDirectory([brasa, stock])
+        now = agent.time.monotonic()
+        directory.brasa_versions[agent.device_id(brasa)] = (now, "v0.22.0-test.3.toque.1")
+        directory.readings[agent.device_id(brasa)] = (now, {"state": "IDLE"})
+        directory.readings[agent.device_id(stock)] = (now, {"state": "IDLE", "version": "1.2.3"})
+        with patch.object(directory, "ensure_worker"):
+            versions = [item["firmware_version"] for item in directory.panel_state()["printers"]]
+            self.assertEqual(versions, ["v0.22.0-test.3.toque.1", "1.2.3"])
+            directory.readings[agent.device_id(brasa)] = (now, None)
+            offline = directory.panel_state()["printers"][0]
+            self.assertIsNone(offline["firmware_version"])
+
     def test_orca_device_messages_use_the_saved_host_binding(self):
         orca = types.ModuleType("orca")
         orca.printer_agent = types.SimpleNamespace(PrinterAgentBase=object)
@@ -79,13 +115,28 @@ class DiscoveryTests(unittest.TestCase):
         native.directory.discovered["service"] = printer
         native.directory.readings[printer["discovery_id"]] = (native.time.monotonic(), {"state": "IDLE"})
         connection = native.AD5XAgent()
-        announced, reports = [], []
+        announced, reports, connected = [], [], []
         connection.set_on_ssdp_msg_fn(lambda data: announced.append(json.loads(data)))
         connection.set_on_local_message_fn(lambda host, data: reports.append(host))
+        connection.set_on_local_connect_fn(lambda state, host, _: connected.append((state, host)))
         with patch.object(native.directory, "ensure_worker"), patch.object(native, "status_payload", return_value={}):
             self.assertEqual(connection.connect_printer(types.SimpleNamespace(dev_id=printer["host"])), 0)
             connection.report(printer, {"state": "IDLE"})
+            connection.report({"host": "192.0.2.10"}, None)
+            connection.report(printer, {"state": "IDLE"})
             self.assertTrue(connection.fetch_filament_info(printer["host"]))
             self.assertEqual(native.directory.panel_state()["selected"], printer["discovery_id"])
+            self.assertEqual(connected, [(0, printer["host"])])
+
+            connection.report(printer, None)
+            self.assertEqual(native.directory.panel_state()["selected"], printer["discovery_id"])
+            connection.report(printer, {"state": "IDLE"})
+            self.assertEqual(connected, [(0, printer["host"])] * 2)
+
+            connection.disconnect_printer()
+            self.assertIs(native.directory.agent, connection)
+            self.assertIsNone(native.directory.panel_state()["selected"])
+            connection.on_unload()
+            self.assertIsNone(native.directory.agent)
         self.assertEqual(announced[0]["dev_id"], printer["host"])
-        self.assertEqual(reports, [printer["host"]])
+        self.assertEqual(reports, [printer["host"]] * 3)
