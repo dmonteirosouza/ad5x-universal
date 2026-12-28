@@ -29,6 +29,10 @@ Para quem instalou pela pasta manual, a aba Brasa orienta a remover a entrada an
 
 A aba **Brasa** lista as impressoras por nome e reúne temperaturas, progresso e os quatro slots do IFS. Nas impressoras com Brasa OS, também mostra camada, ventoinha e tempos da impressão quando disponíveis. Para acompanhar uma impressora com câmera configurada, selecione-a e ligue **Ao vivo** no cartão **Câmera da câmara**. Se a descoberta estiver ativa e a impressora estiver na mesma rede, ela aparece pelo nome na aba e no seletor de envio.
 
+![Aba Brasa no OrcaSlicer com o andamento, as etapas de impressão e os slots de filamento](docs/images/brasa-orca-pt.png)
+
+*Captura com dados de demonstração.*
+
 Use **Resumo** para acompanhar as etapas da impressão junto com a câmera e o IFS. Abra **Timelapses** para escolher pela miniatura, reproduzir, baixar ou remover os MP4 salvos na impressora selecionada.
 
 Na primeira ativação, o Orca pode pedir acesso de rede para a descoberta e para o endereço da impressora.

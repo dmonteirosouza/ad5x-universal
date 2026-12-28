@@ -29,6 +29,10 @@ For a manual folder installation, the Brasa tab will guide you to remove the old
 
 The **Brasa** tab lists printers by name and brings together temperatures, progress, and all four IFS slots. For printers running Brasa OS, it also shows the layer, part fan, and print times when available. To watch a printer with a configured camera, select it and turn on **Live** in the **Chamber camera** card. With discovery enabled, a printer on the same local network appears by name in the tab and print dialog.
 
+![Brasa tab in OrcaSlicer showing print progress, stages, and filament slots](docs/images/brasa-orca-en.png)
+
+*Screenshot with example data.*
+
 Open **Overview** to follow print stages alongside the camera and IFS. Use **Timelapses** to pick recordings by thumbnail and play, download, or remove MP4 videos on the selected printer.
 
 The first time you enable the plugin, OrcaSlicer may ask for network access for discovery and for the printer address.
